@@ -72,6 +72,28 @@ final class PlayerTracker {
 
     private record Found(StructureKey key, StructureStart start) {}
 
+    /** Gets the number of structures in the loaded chunks, and how many of them the player did not know yet. */
+    @FunctionalInterface
+    interface RevealResult {
+        void accept(int structures, int added);
+    }
+
+    /** {@code /journeyscope reveal}: everything in the loaded chunks with all values, whatever the player can discover at the moment. */
+    private static final class Reveal {
+        static final StructureReach ALL = new StructureReach(Integer.MAX_VALUE, true, true, true);
+
+        final StructureSearch search;
+        final RevealResult result;
+        final Deque<Found> queue = new ArrayDeque<>();
+        boolean searching = true;
+        int structures, added;
+
+        Reveal(StructureSearch search, RevealResult result) {
+            this.search = search;
+            this.result = result;
+        }
+    }
+
     /** An entry of the last {@code /journeyscope list}. */
     record Listed(ResourceLocation dimension, StructureKey key) {}
 
@@ -100,6 +122,8 @@ final class PlayerTracker {
     private int[] layers = CaveLayers.NONE;
     @Nullable
     private StructureSearch search;
+    @Nullable
+    private Reveal reveal;
     private boolean areaScan;
     private boolean caveScan;
     private boolean searchMissing;
@@ -197,6 +221,8 @@ final class PlayerTracker {
     }
 
     private void enter(ServerLevel newLevel) {
+        // the rest belongs to the dimension the player has left
+        if (reveal != null) finishReveal();
         level = newLevel;
         session = sessions.computeIfAbsent(newLevel.dimension(), k -> new Session());
         search = null;
@@ -252,8 +278,16 @@ final class PlayerTracker {
         return data.dimension(level.dimension().location());
     }
 
+    /** @return false if the last one is still running */
+    boolean reveal(RevealResult result) {
+        if (reveal != null) return false;
+        reveal = new Reveal(StructureSearch.allLoaded(level, player.blockPosition()), result);
+        return true;
+    }
+
     /** Forgets everything the player has discovered. Structures nearby come back with the next search. */
     void reset() {
+        if (reveal != null) finishReveal();
         data.dimensions.clear();
         data.dirty = true;
         sessions.clear();
@@ -271,7 +305,7 @@ final class PlayerTracker {
     // ---- jobs
 
     boolean hasWork() {
-        return search != null || !foundQueue.isEmpty() || areaScan || !areaQueue.isEmpty() || caveScan || !caveQueue.isEmpty();
+        return search != null || !foundQueue.isEmpty() || reveal != null || areaScan || !areaQueue.isEmpty() || caveScan || !caveQueue.isEmpty();
     }
 
     /** Runs at least one job, and more until the time is up. */
@@ -281,7 +315,8 @@ final class PlayerTracker {
             // only notes the chunks: a falling player leaves a layer again before the other jobs are done
             if (caveScan) scanCaves();
             else if (search != null) searchStep();
-            else if (!foundQueue.isEmpty()) queryValues(foundQueue.poll());
+            else if (!foundQueue.isEmpty()) queryFound(foundQueue.poll());
+            else if (reveal != null) revealStep();
             else if (areaScan) scanArea();
             else if (!areaQueue.isEmpty()) queryArea(areaQueue.removeFirstLong());
             else if (!caveQueue.isEmpty()) queryCave();
@@ -304,23 +339,50 @@ final class PlayerTracker {
         return pause;
     }
 
-    private void queryValues(Found found) {
+    private void queryFound(Found found) {
         if (needsNoLook(found.key)) return; // a second search has found it before its turn came
-        StructureValues values = StructureValues.query(level, found.start, structureReach, zones, levels);
+        // the next search nearby asks again
+        if (!queryValues(found, structureReach)) valuesMissing = true;
+    }
+
+    private void revealStep() {
+        if (reveal.searching) {
+            // hidden ones come with the usual search
+            reveal.searching = !reveal.search.step(key -> !HiddenStructures.isVisible(level.registryAccess(), key.id()),
+                (key, start) -> reveal.queue.add(new Found(key, start)));
+        } else if (!reveal.queue.isEmpty()) {
+            Found found = reveal.queue.poll();
+            reveal.structures++;
+            if (!dimension().structures.containsKey(found.key)) reveal.added++;
+            if (session.structures.getOrDefault(found.key, 0) != Reveal.ALL.details()) queryValues(found, Reveal.ALL);
+        } else {
+            finishReveal();
+        }
+    }
+
+    private void finishReveal() {
+        Reveal finished = reveal;
+        reveal = null;
+        finished.result.accept(finished.structures, finished.added);
+    }
+
+    /** @return false if a value is missing because of a chunk */
+    private boolean queryValues(Found found, StructureReach reach) {
+        StructureValues values = StructureValues.query(level, found.start, reach, zones, levels);
         if (values.chunksMissing()) {
-            // the next search nearby asks again
-            valuesMissing = true;
             session.incomplete.put(found.key, level.getServer().getTickCount() + VALUES_PAUSE);
         } else {
-            session.structures.merge(found.key, structureReach.details(), (a, b) -> a | b);
+            session.structures.merge(found.key, reach.details(), (a, b) -> a | b);
             session.incomplete.remove(found.key);
         }
         DimensionData dimension = dimension();
         StructureEntry old = dimension.structures.get(found.key), entry = values.toEntry(found.key, old);
-        if (entry.equals(old)) return;
-        dimension.structures.put(found.key, entry);
-        data.dirty = true;
-        outbox.structureChanged(found.key);
+        if (!entry.equals(old)) {
+            dimension.structures.put(found.key, entry);
+            data.dirty = true;
+            outbox.structureChanged(found.key);
+        }
+        return !values.chunksMissing();
     }
 
     private void scanArea() {

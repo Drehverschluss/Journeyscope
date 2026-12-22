@@ -1,0 +1,9 @@
+{
+    "journeyscope:structure_scanner_1": 1,
+    "journeyscope:danger_scanner_1": 1,
+    "journeyscope:structure_scanner_2": 2,
+    "journeyscope:danger_scanner_2": 2,
+    "journeyscope:structure_scanner_3": 3,
+    "journeyscope:danger_scanner_3": 3,
+    "journeyscope:grand_scanner": 4
+}

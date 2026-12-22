@@ -26,6 +26,8 @@ final class StructureSearch {
     private static final int CHUNKS_PER_STEP = 27;
     /** The largest height of a structure template. Higher pieces are mostly empty, like the shafts of some mineshafts up to the world height. */
     private static final int MAX_TEMPLATE_HEIGHT = 48;
+    /** A little more than the largest view distance, in chunks. */
+    private static final int LOADED_RADIUS = 34;
 
     private final ServerLevel level;
     private final Registry<Structure> registry;
@@ -38,11 +40,20 @@ final class StructureSearch {
     private boolean missingChunks;
 
     StructureSearch(ServerLevel level, BlockPos center, int range) {
+        this(level, center, range, (range + 15) >> 4);
+    }
+
+    /** Finds every structure in the loaded chunks around a position, however far away it is. */
+    static StructureSearch allLoaded(ServerLevel level, BlockPos center) {
+        return new StructureSearch(level, center, Integer.MAX_VALUE, LOADED_RADIUS);
+    }
+
+    private StructureSearch(ServerLevel level, BlockPos center, int range, int radius) {
         this.level = level;
         this.registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         this.center = center;
         this.range = range;
-        this.radius = (range + 15) >> 4;
+        this.radius = radius;
         this.side = radius * 2 + 1;
     }
 

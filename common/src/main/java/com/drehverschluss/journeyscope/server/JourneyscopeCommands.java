@@ -20,11 +20,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
-/** {@code /journeyscope list|done|reset}. All texts carry an English fallback for clients without Journeyscope. */
+/** {@code /journeyscope list|done|reveal|reset}. All texts carry an English fallback for clients without Journeyscope. */
 public final class JourneyscopeCommands {
     private static final int LIST_SIZE = 10;
     private static final SimpleCommandExceptionType NOT_INSTALLED = error("not_installed", "This player's client does not have Journeyscope.");
     private static final SimpleCommandExceptionType NO_LIST = error("no_list", "There is no such number. Run /journeyscope list first.");
+
+    private static final SimpleCommandExceptionType STILL_REVEALING = error("still_revealing", "The last reveal for this player is still running.");
 
     private JourneyscopeCommands() {}
 
@@ -38,6 +40,11 @@ public final class JourneyscopeCommands {
             .then(Commands.literal("done")
                 .then(Commands.argument("number", IntegerArgumentType.integer(1, LIST_SIZE))
                     .executes(c -> done(c.getSource(), IntegerArgumentType.getInteger(c, "number")))))
+            .then(Commands.literal("reveal")
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .executes(c -> reveal(c.getSource(), c.getSource().getPlayerOrException()))
+                .then(Commands.argument("player", EntityArgument.player())
+                    .executes(c -> reveal(c.getSource(), EntityArgument.getPlayer(c, "player")))))
             .then(Commands.literal("reset")
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.argument("player", EntityArgument.player())
@@ -95,6 +102,14 @@ public final class JourneyscopeCommands {
         String id = listed.key().id().toString();
         source.sendSuccess(() -> entry.done() ? text("done.on", "%s is marked as done.", id) : text("done.off", "%s is no longer marked as done.", id), false);
         return entry.done() ? 1 : 0;
+    }
+
+    /** Takes some ticks. The answer comes at the end. */
+    private static int reveal(CommandSourceStack source, ServerPlayer target) throws CommandSyntaxException {
+        boolean started = tracker(target).reveal((structures, added) -> source.sendSuccess(
+            () -> text("reveal", "Revealed for %s: %s structures in the loaded chunks, %s of them new.", target.getDisplayName(), structures, added), true));
+        if (!started) throw STILL_REVEALING.create();
+        return 1;
     }
 
     private static int reset(CommandSourceStack source, ServerPlayer target) throws CommandSyntaxException {

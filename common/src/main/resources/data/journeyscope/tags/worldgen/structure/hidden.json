@@ -1,5 +1,9 @@
 {
     "values": [
-        "minecraft:buried_treasure"
+        "minecraft:buried_treasure",
+        {
+            "id": "mos:buried_treasure",
+            "required": false
+        }
     ]
 }

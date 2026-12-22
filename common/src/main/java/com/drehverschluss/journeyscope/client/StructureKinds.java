@@ -31,6 +31,8 @@ public final class StructureKinds implements ResourceManagerReloadListener {
 
     /** Last part of the name of Dungeon Difficulty's zone for villages. */
     private static final String SETTLEMENT = "settlement";
+    /** The same for its zone of whole biomes and dimensions. It says nothing about a structure that happens to stand there. */
+    private static final String ADVENTURE = "adventure";
 
     private static final Map<StructureKind, Set<String>> WORDS = new EnumMap<>(StructureKind.class);
     private static final Map<StructureKind, ResourceLocation> ICONS = new EnumMap<>(StructureKind.class);
@@ -44,7 +46,7 @@ public final class StructureKinds implements ResourceManagerReloadListener {
         return generation;
     }
 
-    /** By the id. If that says nothing, the zone of Dungeon Difficulty decides: a settlement, or a dungeon if it has a level. */
+    /** By the id. If that says nothing, the zone of Dungeon Difficulty decides: a settlement, or a dungeon if it has a level and is not just the zone of the area. */
     public static StructureKind of(StructureEntry entry) {
         ResourceLocation id = entry.key().id();
         StructureKind single = SINGLE.get(id);
@@ -54,8 +56,9 @@ public final class StructureKinds implements ResourceManagerReloadListener {
 
     private static StructureKind byZone(Zone zone) {
         if (!zone.isPresent()) return StructureKind.OTHER;
-        if (zone.key().substring(zone.key().lastIndexOf('.') + 1).equals(SETTLEMENT)) return StructureKind.VILLAGES;
-        return zone.level() > 0 ? StructureKind.DUNGEONS : StructureKind.OTHER;
+        String type = zone.key().substring(zone.key().lastIndexOf('.') + 1);
+        if (type.equals(SETTLEMENT)) return StructureKind.VILLAGES;
+        return zone.level() > 0 && !type.equals(ADVENTURE) ? StructureKind.DUNGEONS : StructureKind.OTHER;
     }
 
     public static ResourceLocation icon(StructureKind kind) {

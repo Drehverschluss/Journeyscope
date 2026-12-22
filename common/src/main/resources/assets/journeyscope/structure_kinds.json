@@ -18,7 +18,7 @@
         },
         "outposts": {
             "icon": "journeymap:textures/waypoint/icon/01_structures/jwi42pillagers.png",
-            "words": ["outpost", "outposts", "camp", "campsite", "bandit", "pillager", "illager", "firewatch", "watchtower", "fort", "hideout"]
+            "words": ["outpost", "outposts", "camp", "campsite", "bandit", "pillager", "illager", "firewatch", "watchtower", "fort", "hideout", "outstation"]
         },
         "mansions": {
             "icon": "journeymap:textures/waypoint/icon/01_structures/jwi45mansion_full.png",
@@ -26,19 +26,19 @@
         },
         "villages": {
             "icon": "journeymap:textures/waypoint/icon/01_structures/jwi38village.png",
-            "words": ["village", "villages", "colony", "town", "house", "houses", "hut", "huts", "cabin", "igloo", "tavern", "inn", "inns", "farm", "lighthouse", "mill", "stall", "cottage", "lumberjack", "witch", "barn", "lodge", "shack", "yurt"]
+            "words": ["village", "villages", "colony", "town", "house", "houses", "hut", "huts", "cabin", "igloo", "tavern", "inn", "inns", "farm", "lighthouse", "mill", "stall", "cottage", "lumberjack", "witch", "barn", "lodge", "shack", "yurt", "hamlet", "pub", "market", "windmill", "shed"]
         },
         "ruins": {
             "icon": "journeymap:textures/waypoint/icon/01_structures/jwi39ruin.png",
-            "words": ["ruin", "ruins", "ruined", "rubble", "grave", "graveyard", "abandoned", "remains", "portal", "portals"]
+            "words": ["ruin", "ruins", "ruined", "rubble", "grave", "graveyard", "abandoned", "remains", "remnant", "portal", "portals"]
         },
         "ships": {
             "icon": "journeymap:textures/waypoint/icon/01_structures/jwi35ship_full.png",
-            "words": ["ship", "ships", "shipwreck", "wreck", "boat", "galleon", "airship", "frigate", "corsair", "junk", "yacht"]
+            "words": ["ship", "ships", "shipwreck", "wreck", "boat", "galleon", "airship", "frigate", "corsair", "junk", "yacht", "raft", "blimp", "wreckage"]
         },
         "other": {
             "icon": "journeymap:textures/waypoint/icon/00_markers/jwi07diamond_full.png",
-            "words": ["well", "wells", "fossil", "fossils", "tree", "trees", "log", "logs", "statue", "statues"]
+            "words": ["well", "wells", "fossil", "fossils", "tree", "trees", "log", "logs", "statue", "statues", "pile", "boulder", "rock", "bench", "lantern", "haystack", "cart", "pond", "pool", "lake", "megalake", "stump", "fountain", "fungus", "sign", "ribcage", "skull"]
         }
     },
     "structures": {
@@ -47,8 +47,31 @@
         "adventuredungeons:murkydungeon": "dungeons",
         "adventuredungeons:trialrooms": "trial_chambers",
         "dungeons_arise:illager_galley": "ships",
+        "minecraft:bastion_remnant": "dungeons",
         "mvs:small_tower_well": "other",
         "nova_structures:illager_manor": "mansions",
-        "paraglider:tarrey_town_goddess_statue": "other"
+        "paraglider:tarrey_town_goddess_statue": "other",
+        "totw_modded:aether": "dungeons",
+        "totw_modded:badlands": "dungeons",
+        "totw_modded:derelict": "dungeons",
+        "totw_modded:derelict_grass": "dungeons",
+        "totw_modded:desert": "dungeons",
+        "totw_modded:end": "dungeons",
+        "totw_modded:everbright": "dungeons",
+        "totw_modded:everdawn": "dungeons",
+        "totw_modded:glacio": "dungeons",
+        "totw_modded:ice": "dungeons",
+        "totw_modded:jungle": "dungeons",
+        "totw_modded:mars": "dungeons",
+        "totw_modded:mercury": "dungeons",
+        "totw_modded:moon": "dungeons",
+        "totw_modded:nether": "dungeons",
+        "totw_modded:ocean": "dungeons",
+        "totw_modded:ocean_warm": "dungeons",
+        "totw_modded:ratlantis": "dungeons",
+        "totw_modded:regular": "dungeons",
+        "totw_modded:tw_canopy": "dungeons",
+        "totw_modded:tw_mangrove": "dungeons",
+        "totw_modded:venus": "dungeons"
     }
 }
