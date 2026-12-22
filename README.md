@@ -25,9 +25,8 @@ I built Journeyscope mainly for my modpack [ImmersiveRPG & MineColonies](https:/
 > **Nothing is spoiled.** You only see places you have been near. The mod never searches the world ahead of you.
 
 - Wiki, with everything in detail: [github.com/Drehverschluss/Journeyscope/wiki](https://github.com/Drehverschluss/Journeyscope/wiki)
+- CurseForge: [curseforge.com/minecraft/mc-mods/journeyscope](https://www.curseforge.com/minecraft/mc-mods/journeyscope)
 - Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Journeyscope/issues)
-
-<!-- CurseForge link will be added after the upload. -->
 
 ## Screenshots
 
