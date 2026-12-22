@@ -5,6 +5,7 @@ import com.drehverschluss.journeyscope.platform.services.IDifficultyHelper;
 import com.drehverschluss.journeyscope.platform.services.INetworkHelper;
 import com.drehverschluss.journeyscope.platform.services.IPlatformHelper;
 import com.drehverschluss.journeyscope.platform.services.IServerSettings;
+import com.drehverschluss.journeyscope.platform.services.IWornItemsHelper;
 import java.util.ServiceLoader;
 
 /**
@@ -17,6 +18,7 @@ public final class Services {
     public static final INetworkHelper NETWORK = load(INetworkHelper.class);
     public static final IServerSettings SETTINGS = load(IServerSettings.class);
     public static final IDifficultyHelper DIFFICULTY = load(IDifficultyHelper.class);
+    public static final IWornItemsHelper WORN_ITEMS = load(IWornItemsHelper.class);
 
     private Services() {}
 

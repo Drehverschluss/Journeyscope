@@ -6,6 +6,7 @@ import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.network.AreaLevelsPayload;
 import com.drehverschluss.journeyscope.network.LayerLevelsPayload;
 import com.drehverschluss.journeyscope.network.ResetPayload;
+import com.drehverschluss.journeyscope.network.ScannersPayload;
 import com.drehverschluss.journeyscope.network.SetDonePayload;
 import com.drehverschluss.journeyscope.network.StructuresPayload;
 import com.drehverschluss.journeyscope.platform.ClientServices;
@@ -54,6 +55,7 @@ public final class ClientStore {
     private static final List<Listener> LISTENERS = new ArrayList<>();
     @Nullable
     private static ResourceKey<Level> dimension;
+    private static boolean scannersActive;
 
     private ClientStore() {}
 
@@ -65,6 +67,11 @@ public final class ClientStore {
     @Nullable
     public static ResourceKey<Level> dimension() {
         return dimension;
+    }
+
+    /** Are the scanners turned on on this server? */
+    public static boolean scannersActive() {
+        return scannersActive;
     }
 
     public static Collection<StructureEntry> structures() {
@@ -107,6 +114,10 @@ public final class ClientStore {
         reset(payload.dimension());
     }
 
+    public static void accept(ScannersPayload payload) {
+        scannersActive = payload.active();
+    }
+
     public static void accept(StructuresPayload payload) {
         if (!payload.dimension().equals(dimension)) return;
         payload.entries().forEach(entry -> STRUCTURES.put(entry.key(), entry));
@@ -139,6 +150,7 @@ public final class ClientStore {
 
     /** The player has left the world. */
     public static void clear() {
+        scannersActive = false;
         if (dimension != null) reset(null);
     }
 

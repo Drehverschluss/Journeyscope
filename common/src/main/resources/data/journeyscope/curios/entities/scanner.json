@@ -1,0 +1,13 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "entities": [
+        "minecraft:player"
+    ],
+    "slots": [
+        "scanner"
+    ]
+}

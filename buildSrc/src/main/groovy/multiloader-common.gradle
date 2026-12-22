@@ -111,6 +111,7 @@ processResources {
             'journeymap_version_range': journeymap_version_range,
             'dungeon_difficulty_version_range': dungeon_difficulty_version_range,
             'dynamic_difficulty_version_range': dynamic_difficulty_version_range,
+            'curios_version_range'   : curios_version_range,
     ]
 
     // A fabric module would add 'fabric.mod.json' here (plus its fabric_* properties above).

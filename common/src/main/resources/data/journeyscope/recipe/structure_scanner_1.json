@@ -1,0 +1,32 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+        "C": {
+            "tag": "c:ingots/copper"
+        },
+        "G": {
+            "tag": "c:glass_blocks/colorless"
+        },
+        "R": {
+            "tag": "c:dusts/redstone"
+        },
+        "X": {
+            "item": "minecraft:compass"
+        }
+    },
+    "pattern": [
+        "CGC",
+        "CXC",
+        "CRC"
+    ],
+    "result": {
+        "count": 1,
+        "id": "journeyscope:structure_scanner_1"
+    }
+}

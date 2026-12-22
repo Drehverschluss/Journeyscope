@@ -1,0 +1,32 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+        "I": {
+            "tag": "c:ingots/iron"
+        },
+        "E": {
+            "item": "minecraft:echo_shard"
+        },
+        "A": {
+            "tag": "c:gems/amethyst"
+        },
+        "X": {
+            "item": "journeyscope:danger_scanner_2"
+        }
+    },
+    "pattern": [
+        "IEI",
+        "AXA",
+        "IAI"
+    ],
+    "result": {
+        "count": 1,
+        "id": "journeyscope:danger_scanner_3"
+    }
+}

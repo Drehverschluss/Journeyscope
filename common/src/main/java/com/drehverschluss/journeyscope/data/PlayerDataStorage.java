@@ -153,7 +153,8 @@ public final class PlayerDataStorage {
         if (MobLevel.isKnown(entry.bottomLevel())) tag.putInt("bottom_level", entry.bottomLevel());
         // missing = not known
         entry.terrainY().ifPresent(y -> tag.putInt("terrain_y", y));
-        tag.putBoolean("complete", entry.complete());
+        // the name is from the time when it also stood for the other values
+        tag.putBoolean("complete", entry.heightKnown());
         tag.putBoolean("done", entry.done());
         return tag;
     }

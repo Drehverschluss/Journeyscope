@@ -1,0 +1,24 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "type": "minecraft:crafting_shapeless",
+    "category": "equipment",
+    "ingredients": [
+        {
+            "item": "journeyscope:structure_scanner_3"
+        },
+        {
+            "item": "journeyscope:danger_scanner_3"
+        },
+        {
+            "tag": "c:nether_stars"
+        }
+    ],
+    "result": {
+        "count": 1,
+        "id": "journeyscope:grand_scanner"
+    }
+}

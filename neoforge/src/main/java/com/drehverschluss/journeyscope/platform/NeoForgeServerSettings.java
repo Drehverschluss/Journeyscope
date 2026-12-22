@@ -1,7 +1,10 @@
 package com.drehverschluss.journeyscope.platform;
 
 import com.drehverschluss.journeyscope.config.ServerConfig;
+import com.drehverschluss.journeyscope.config.StartupConfig;
 import com.drehverschluss.journeyscope.platform.services.IServerSettings;
+import com.drehverschluss.journeyscope.scanner.LevelReach;
+import com.drehverschluss.journeyscope.scanner.StructureReach;
 
 public class NeoForgeServerSettings implements IServerSettings {
     @Override
@@ -22,5 +25,20 @@ public class NeoForgeServerSettings implements IServerSettings {
     @Override
     public int caveRadius() {
         return ServerConfig.CAVE_RADIUS.get();
+    }
+
+    @Override
+    public boolean scanners() {
+        return StartupConfig.SCANNERS.get();
+    }
+
+    @Override
+    public StructureReach structureScanner(int tier) {
+        return ServerConfig.structureScanner(tier);
+    }
+
+    @Override
+    public LevelReach dangerScanner(int tier) {
+        return ServerConfig.dangerScanner(tier);
     }
 }

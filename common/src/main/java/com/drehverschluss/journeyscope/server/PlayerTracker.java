@@ -9,6 +9,9 @@ import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.difficulty.LevelSource;
 import com.drehverschluss.journeyscope.difficulty.ZoneSource;
 import com.drehverschluss.journeyscope.platform.Services;
+import com.drehverschluss.journeyscope.scanner.LevelReach;
+import com.drehverschluss.journeyscope.scanner.ScannerPower;
+import com.drehverschluss.journeyscope.scanner.StructureReach;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -19,7 +22,6 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,10 +53,13 @@ final class PlayerTracker {
     private static final int MAX_RETRIES = 60;
     /** Ticks before a structure with missing values is asked again. Shorter than the pause between two retries. */
     private static final int VALUES_PAUSE = 10;
+    /** Ticks between two looks at the settings and at the scanners the player uses. */
+    private static final int REACH_PAUSE = 5;
 
     /** Already asked since the player has joined; everything else is asked again when the player gets near. */
     private static final class Session {
-        final Set<StructureKey> structures = new HashSet<>();
+        /** With what was asked, see {@link StructureReach#details}: a better scanner asks again. */
+        final Map<StructureKey, Integer> structures = new HashMap<>();
         final LongSet chunks = new LongOpenHashSet();
         /** Below the surface, by layer. */
         final Int2ObjectMap<LongSet> layers = new Int2ObjectOpenHashMap<>();
@@ -89,7 +94,7 @@ final class PlayerTracker {
     private BlockPos lastPos;
     private BlockPos lastSearch;
     private long lastChunk;
-    /** Are levels collected at all? */
+    /** Are levels sent at all? What was measured before stays visible without a scanner. */
     private boolean levelsActive;
     /** The layers that are measured at the place of the player, see {@link CaveLayers}. */
     private int[] layers = CaveLayers.NONE;
@@ -103,10 +108,10 @@ final class PlayerTracker {
     private boolean caveMissing;
     private int retries;
     private int retryIn;
-    /** Settings of the last search and the last look at the area: a change in the config takes effect without moving. */
-    private int searchedRange;
-    private int scannedRadius;
-    private int scannedCaveRadius;
+    /** What the player can discover at the moment. */
+    private StructureReach structureReach = StructureReach.NONE;
+    private LevelReach levelReach = LevelReach.NONE;
+    private int reachIn;
 
     PlayerTracker(ServerPlayer player, PlayerData data, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
         this.data = data;
@@ -124,19 +129,18 @@ final class PlayerTracker {
         if (current.serverLevel() != level) enter(current.serverLevel());
         else if (respawned || pos.distSqr(lastPos) > TELEPORT_DISTANCE * TELEPORT_DISTANCE) relocated();
         lastPos = pos;
+        if (--reachIn <= 0) updateReach();
         if (levelsActive != isLevelsActive()) {
             sendAll();
             areaScan = caveScan = true;
         }
-        if (scannedRadius != Services.SETTINGS.areaRadius()) areaScan = true;
-        if (scannedCaveRadius != Services.SETTINGS.caveRadius()) caveScan = true;
 
         long chunk = ChunkPos.asLong(pos);
         if (chunk != lastChunk) {
             lastChunk = chunk;
             areaScan = caveScan = true;
         }
-        int[] now = CaveLayers.around(level, pos);
+        int[] now = CaveLayers.around(level, pos, levelReach.extraLayers());
         if (!Arrays.equals(now, layers)) {
             layers = now;
             caveScan = true;
@@ -152,11 +156,44 @@ final class PlayerTracker {
                     retries = 0;
                 }
             }
-            int range = Services.SETTINGS.discoveryRange();
-            int distance = Math.clamp(range / 8, 1, MAX_SEARCH_DISTANCE);
-            if (search == null && (range != searchedRange || pos.distSqr(lastSearch) >= distance * distance)) startSearch(pos);
+            int distance = Math.clamp(structureReach.range() / 8, 1, MAX_SEARCH_DISTANCE);
+            if (search == null && pos.distSqr(lastSearch) >= distance * distance) startSearch(pos);
         }
         outbox.flush(player, level, dimension());
+    }
+
+    /** Settings and scanners. A change takes effect without moving; what is known already stays. */
+    private void updateReach() {
+        reachIn = REACH_PAUSE;
+        StructureReach structures;
+        LevelReach area;
+        if (JourneyscopeServer.get().scannersActive()) {
+            ScannerPower power = usedScanners();
+            structures = power.structureTier() == 0 ? StructureReach.NONE : Services.SETTINGS.structureScanner(power.structureTier());
+            area = power.dangerTier() == 0 ? LevelReach.NONE : Services.SETTINGS.dangerScanner(power.dangerTier());
+        } else {
+            structures = new StructureReach(Services.SETTINGS.discoveryRange(), true, true, true);
+            area = new LevelReach(Services.SETTINGS.areaRadius(), Services.SETTINGS.caveRadius(), 0);
+        }
+        if (!structures.equals(structureReach)) {
+            structureReach = structures;
+            search = null;
+            foundQueue.clear();
+            searchAgain();
+        }
+        if (!area.equals(levelReach)) {
+            levelReach = area;
+            areaQueue.clear();
+            caveQueue.clear();
+            searchAgain();
+        }
+    }
+
+    /** Only in a hand or in an accessory slot, not anywhere else in the inventory. */
+    private ScannerPower usedScanners() {
+        ScannerPower[] power = {ScannerPower.NONE.with(player.getMainHandItem()).with(player.getOffhandItem())};
+        Services.WORN_ITEMS.forEachWorn(player, stack -> power[0] = power[0].with(stack));
+        return power[0];
     }
 
     private void enter(ServerLevel newLevel) {
@@ -175,7 +212,14 @@ final class PlayerTracker {
         lastPos = player.blockPosition();
         lastSearch = lastPos;
         lastChunk = ChunkPos.asLong(lastPos);
+        // after dying there may be no scanner any more
+        reachIn = 0;
         // a search that is still running belongs to the old place, but what it finds there is right
+        searchAgain();
+    }
+
+    /** Looks at everything around the player in the next tick, and again as long as chunks are missing. */
+    private void searchAgain() {
         retries = MAX_RETRIES;
         retryIn = 0;
         searchMissing = areaMissing = caveMissing = true;
@@ -185,8 +229,8 @@ final class PlayerTracker {
     private void startSearch(BlockPos pos) {
         lastSearch = pos;
         valuesMissing = false;
-        searchedRange = Services.SETTINGS.discoveryRange();
-        search = new StructureSearch(level, pos, searchedRange);
+        searchMissing = false;
+        if (structureReach.isActive()) search = new StructureSearch(level, pos, structureReach.range());
     }
 
     /** Sends the whole state of the current dimension again. */
@@ -253,7 +297,8 @@ final class PlayerTracker {
     }
 
     private boolean needsNoLook(StructureKey key) {
-        if (session.structures.contains(key)) return true;
+        Integer asked = session.structures.get(key);
+        if (asked != null && (asked & structureReach.details()) == structureReach.details()) return true;
         boolean pause = session.incomplete.getOrDefault(key, 0) > level.getServer().getTickCount();
         if (pause) valuesMissing = true;
         return pause;
@@ -261,13 +306,13 @@ final class PlayerTracker {
 
     private void queryValues(Found found) {
         if (needsNoLook(found.key)) return; // a second search has found it before its turn came
-        StructureValues values = StructureValues.query(level, found.start, zones, levels);
+        StructureValues values = StructureValues.query(level, found.start, structureReach, zones, levels);
         if (values.chunksMissing()) {
             // the next search nearby asks again
             valuesMissing = true;
             session.incomplete.put(found.key, level.getServer().getTickCount() + VALUES_PAUSE);
         } else {
-            session.structures.add(found.key);
+            session.structures.merge(found.key, structureReach.details(), (a, b) -> a | b);
             session.incomplete.remove(found.key);
         }
         DimensionData dimension = dimension();
@@ -281,17 +326,15 @@ final class PlayerTracker {
     private void scanArea() {
         areaScan = false;
         areaMissing = false;
-        scannedRadius = Services.SETTINGS.areaRadius();
-        if (!levelsActive || !hasSurface() || !levels.isWorking()) return;
-        areaMissing = !scan(scannedRadius, session.chunks, areaQueue::add);
+        if (!levelsActive || !hasSurface() || !levels.isWorking() || levelReach.surfaceRadius() < 0) return;
+        areaMissing = !scan(levelReach.surfaceRadius(), session.chunks, areaQueue::add);
     }
 
     private void scanCaves() {
         caveScan = false;
         caveMissing = false;
-        scannedCaveRadius = Services.SETTINGS.caveRadius();
-        if (!levelsActive || !levels.isWorking()) return;
-        for (int layer : layers) caveMissing |= !scan(scannedCaveRadius, asked(layer), chunk -> caveQueue.add(new CaveChunk(chunk, layer)));
+        if (!levelsActive || !levels.isWorking() || levelReach.caveRadius() < 0) return;
+        for (int layer : layers) caveMissing |= !scan(levelReach.caveRadius(), asked(layer), chunk -> caveQueue.add(new CaveChunk(chunk, layer)));
     }
 
     /** The chunks of a layer that were already asked. */

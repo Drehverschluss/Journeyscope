@@ -1,0 +1,32 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+        "G": {
+            "tag": "c:ingots/gold"
+        },
+        "D": {
+            "tag": "c:gems/diamond"
+        },
+        "S": {
+            "tag": "c:rods/blaze"
+        },
+        "X": {
+            "item": "journeyscope:danger_scanner_1"
+        }
+    },
+    "pattern": [
+        "GSG",
+        "GXG",
+        "GDG"
+    ],
+    "result": {
+        "count": 1,
+        "id": "journeyscope:danger_scanner_2"
+    }
+}

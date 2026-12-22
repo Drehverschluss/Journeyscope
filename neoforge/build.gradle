@@ -94,6 +94,9 @@ dependencies {
     compileOnly("dev.muon.dynamic_difficulty:dynamic_difficulty-neoforge:${dynamic_difficulty_version}") { transitive = false }
     compileOnly("maven.modrinth:dungeon-difficulty:${dungeon_difficulty_version}") { transitive = false }
 
+    // Curios (optional, accessory slot for the scanners): compile time only
+    compileOnly("maven.modrinth:curios:${curios_version}") { transitive = false }
+
     // Local test mods (git-ignored libs/test), only present in the dev runs (not in the pack runs)
     if (!packRun) localRuntime fileTree(dir: rootProject.file('libs/test'), include: '*.jar')
 }

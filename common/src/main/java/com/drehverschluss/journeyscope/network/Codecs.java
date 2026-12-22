@@ -56,7 +56,7 @@ final class Codecs {
         ZONE.encode(buffer, entry.zone());
         VarInt.write(buffer, entry.topLevel() - MobLevel.UNKNOWN);
         VarInt.write(buffer, entry.bottomLevel() - MobLevel.UNKNOWN);
-        buffer.writeByte((entry.complete() ? 1 : 0) | (entry.done() ? 2 : 0) | (entry.terrainY().isPresent() ? 4 : 0));
+        buffer.writeByte((entry.heightKnown() ? 1 : 0) | (entry.done() ? 2 : 0) | (entry.terrainY().isPresent() ? 4 : 0));
         entry.terrainY().ifPresent(buffer::writeShort);
     }, buffer -> {
         StructureKey key = KEY.decode(buffer);

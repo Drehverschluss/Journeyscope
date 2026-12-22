@@ -1,0 +1,20 @@
+{
+    "values": [
+        {
+            "id": "journeyscope:structure_scanner_1",
+            "required": false
+        },
+        {
+            "id": "journeyscope:structure_scanner_2",
+            "required": false
+        },
+        {
+            "id": "journeyscope:structure_scanner_3",
+            "required": false
+        },
+        {
+            "id": "journeyscope:grand_scanner",
+            "required": false
+        }
+    ]
+}

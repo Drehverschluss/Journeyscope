@@ -1,0 +1,37 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "parent": "minecraft:recipes/root",
+    "criteria": {
+        "has_the_recipe": {
+            "conditions": {
+                "recipe": "journeyscope:danger_scanner_3"
+            },
+            "trigger": "minecraft:recipe_unlocked"
+        },
+        "has_danger_scanner_2": {
+            "conditions": {
+                "items": [
+                    {
+                        "items": "journeyscope:danger_scanner_2"
+                    }
+                ]
+            },
+            "trigger": "minecraft:inventory_changed"
+        }
+    },
+    "requirements": [
+        [
+            "has_the_recipe",
+            "has_danger_scanner_2"
+        ]
+    ],
+    "rewards": {
+        "recipes": [
+            "journeyscope:danger_scanner_3"
+        ]
+    }
+}

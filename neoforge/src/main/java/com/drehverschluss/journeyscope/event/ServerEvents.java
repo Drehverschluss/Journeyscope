@@ -29,8 +29,10 @@ public final class ServerEvents {
         bus.addListener(PlayerEvent.SaveToFile.class, event -> forward(event.getEntity(), player -> JourneyscopeServer.get().playerSaved(player)));
         bus.addListener(OnDatapackSyncEvent.class, event -> {
             JourneyscopeServer server = JourneyscopeServer.get();
+            if (server == null) return;
             // with a player it is only that player joining
-            if (server != null && event.getPlayer() == null) server.dataReloaded();
+            if (event.getPlayer() == null) server.dataReloaded();
+            event.getRelevantPlayers().forEach(server::sendScanners);
         });
         bus.addListener(RegisterCommandsEvent.class, event -> JourneyscopeCommands.register(event.getDispatcher()));
     }

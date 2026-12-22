@@ -7,6 +7,7 @@ import com.drehverschluss.journeyscope.data.StructureEntry;
 import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.difficulty.LevelSource;
 import com.drehverschluss.journeyscope.difficulty.ZoneSource;
+import com.drehverschluss.journeyscope.network.ScannersPayload;
 import com.drehverschluss.journeyscope.network.SetDonePayload;
 import com.drehverschluss.journeyscope.network.StructuresPayload;
 import com.drehverschluss.journeyscope.platform.Services;
@@ -43,6 +44,11 @@ public final class JourneyscopeServer {
     private final LevelSource levels = Services.DIFFICULTY.createLevelSource();
     /** Only players whose client has Journeyscope. */
     private final Map<UUID, PlayerTracker> trackers = new LinkedHashMap<>();
+    /**
+     * Are the scanners turned on? Only changes together with the datapacks: recipes and the accessory slot depend on the same setting
+     * and are only loaded with them.
+     */
+    private boolean scannersActive = Services.SETTINGS.scanners();
     /** The player who is first in the next tick. */
     private int nextPlayer;
 
@@ -92,9 +98,19 @@ public final class JourneyscopeServer {
         if (tracker != null) storage.save(player.getUUID(), tracker.data);
     }
 
-    /** Tags have changed, so other structures may be hidden now. */
+    /** Tags have changed, so other structures may be hidden now, and the scanners may have been turned on or off. */
     public void dataReloaded() {
+        scannersActive = Services.SETTINGS.scanners();
         trackers.values().forEach(PlayerTracker::sendAll);
+    }
+
+    boolean scannersActive() {
+        return scannersActive;
+    }
+
+    /** Before the client gets the recipes, so that recipe viewers already know which items to show. */
+    public void sendScanners(ServerPlayer player) {
+        Services.NETWORK.send(player, new ScannersPayload(scannersActive));
     }
 
     public void tick() {

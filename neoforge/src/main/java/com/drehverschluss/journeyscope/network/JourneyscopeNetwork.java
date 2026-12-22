@@ -22,6 +22,7 @@ public final class JourneyscopeNetwork {
         registrar.playToClient(StructuresPayload.TYPE, StructuresPayload.CODEC, (payload, context) -> ClientStore.accept(payload));
         registrar.playToClient(AreaLevelsPayload.TYPE, AreaLevelsPayload.CODEC, (payload, context) -> ClientStore.accept(payload));
         registrar.playToClient(LayerLevelsPayload.TYPE, LayerLevelsPayload.CODEC, (payload, context) -> ClientStore.accept(payload));
+        registrar.playToClient(ScannersPayload.TYPE, ScannersPayload.CODEC, (payload, context) -> ClientStore.accept(payload));
         registrar.playToServer(SetDonePayload.TYPE, SetDonePayload.CODEC, (payload, context) -> {
             JourneyscopeServer server = JourneyscopeServer.get();
             if (server != null && context.player() instanceof ServerPlayer player) server.handle(player, payload);

@@ -1,0 +1,10 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "journeyscope:scanners_enabled"
+        }
+    ],
+    "amount": 1,
+    "operation": "set",
+    "order": 60
+}

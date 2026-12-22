@@ -6,6 +6,7 @@ import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.data.Zone;
 import com.drehverschluss.journeyscope.difficulty.LevelSource;
 import com.drehverschluss.journeyscope.difficulty.ZoneSource;
+import com.drehverschluss.journeyscope.scanner.StructureReach;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -40,7 +41,8 @@ record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zo
     /** Height of the terrain, and whether it is unknown because of missing chunks. */
     private record Terrain(OptionalInt y, boolean chunksMissing) {}
 
-    static StructureValues query(ServerLevel level, StructureStart start, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
+    /** @param reach what it does not recognize stays unknown and is not even asked */
+    static StructureValues query(ServerLevel level, StructureStart start, StructureReach reach, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
         List<BoundingBox> boxes = new ArrayList<>();
         for (StructurePiece piece : start.getPieces()) boxes.add(piece.getBoundingBox());
 
@@ -78,27 +80,24 @@ record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zo
         BlockPos topPos = new BlockPos(middle(top.minX(), top.maxX()), maxY, middle(top.minZ(), top.maxZ()));
         BlockPos bottomPos = new BlockPos(middle(bottom.minX(), bottom.maxX()), bottom.minY(), middle(bottom.minZ(), bottom.maxZ()));
         boolean topReady = heightKnown && LoadedChunks.canQuery(level, topPos), bottomReady = LoadedChunks.canQuery(level, bottomPos);
-        Zone zone = zones == null ? Zone.NONE : bottomReady ? zones.zoneAt(level, bottomPos) : Zone.UNKNOWN;
-        int topLevel = levels == null ? MobLevel.NONE : topReady ? levels.levelAt(level, topPos) : MobLevel.UNKNOWN;
-        int bottomLevel = levels == null ? MobLevel.NONE : bottomReady ? levels.levelAt(level, bottomPos) : MobLevel.UNKNOWN;
-        Terrain terrain = terrain(level, minX, minZ, maxX, maxZ);
-        boolean chunksMissing = !heightKnown || terrain.chunksMissing || !bottomReady && (zones != null || levels != null) || !topReady && levels != null;
+        boolean askZone = zones != null && reach.zone(), askLevels = levels != null && reach.levels();
+        Zone zone = zones == null ? Zone.NONE : askZone && bottomReady ? zones.zoneAt(level, bottomPos) : Zone.UNKNOWN;
+        int topLevel = levels == null ? MobLevel.NONE : askLevels && topReady ? levels.levelAt(level, topPos) : MobLevel.UNKNOWN;
+        int bottomLevel = levels == null ? MobLevel.NONE : askLevels && bottomReady ? levels.levelAt(level, bottomPos) : MobLevel.UNKNOWN;
+        Terrain terrain = reach.place() ? terrain(level, minX, minZ, maxX, maxZ) : new Terrain(OptionalInt.empty(), false);
+        boolean chunksMissing = !heightKnown || terrain.chunksMissing || !bottomReady && (askZone || askLevels) || !topReady && askLevels;
         BlockPos pos = new BlockPos(middle(minX, maxX), middle(bottom.minY(), maxY), middle(minZ, maxZ));
         return new StructureValues(pos, bottom.minY(), maxY, heightKnown, zone, topLevel, bottomLevel, terrain.y, chunksMissing);
     }
 
     /** The new entry. What is not known now keeps its old value, and so does the check mark. */
     StructureEntry toEntry(StructureKey key, @Nullable StructureEntry old) {
-        if (old == null) {
-            boolean complete = heightKnown && zone.isKnown() && MobLevel.isKnown(topLevel) && MobLevel.isKnown(bottomLevel);
-            return new StructureEntry(key, pos, minY, maxY, zone, topLevel, bottomLevel, terrainY, complete, false);
-        }
-        boolean keepHeight = !heightKnown && old.complete();
+        if (old == null) return new StructureEntry(key, pos, minY, maxY, zone, topLevel, bottomLevel, terrainY, heightKnown, false);
+        boolean keepHeight = !heightKnown && old.heightKnown();
         Zone newZone = zone.isKnown() ? zone : old.zone();
         int newTop = MobLevel.isKnown(topLevel) ? topLevel : old.topLevel(), newBottom = MobLevel.isKnown(bottomLevel) ? bottomLevel : old.bottomLevel();
-        boolean complete = (heightKnown || keepHeight) && newZone.isKnown() && MobLevel.isKnown(newTop) && MobLevel.isKnown(newBottom);
         return new StructureEntry(key, keepHeight ? old.pos() : pos, keepHeight ? old.minY() : minY, keepHeight ? old.maxY() : maxY,
-            newZone, newTop, newBottom, terrainY.isPresent() ? terrainY : old.terrainY(), complete, old.done());
+            newZone, newTop, newBottom, terrainY.isPresent() ? terrainY : old.terrainY(), heightKnown || keepHeight, old.done());
     }
 
     private static int middle(int min, int max) {
