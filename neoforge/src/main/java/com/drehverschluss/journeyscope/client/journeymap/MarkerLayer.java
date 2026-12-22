@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import journeymap.api.v2.client.IClientAPI;
 import journeymap.api.v2.client.display.Context;
+import journeymap.api.v2.client.display.DisplayType;
 import journeymap.api.v2.client.display.IOverlayListener;
 import journeymap.api.v2.client.display.MarkerOverlay;
 import journeymap.api.v2.client.fullscreen.IFullscreen;
@@ -34,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The structure markers of the current dimension, on the fullscreen map and the minimap. JourneyMap draws them. */
 final class MarkerLayer implements ClientStore.Listener {
-    /** Above images and areas. */
+    /** Above the mob levels, see {@link LevelLayer}. */
     private static final int ORDER = 1000;
     /** Of JourneyMap itself: it forgets the waypoints of other mods when the player leaves the world. */
     private static final String WAYPOINT_OWNER = "journeymap";
@@ -110,7 +111,7 @@ final class MarkerLayer implements ClientStore.Listener {
 
     /** Everything from scratch. */
     void showAll() {
-        api.removeAll(Constants.MOD_ID);
+        api.removeAll(Constants.MOD_ID, DisplayType.Marker);
         fullscreen.clear();
         minimap.clear();
         images.retain(Set.of());

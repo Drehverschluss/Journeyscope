@@ -17,6 +17,8 @@ public final class MapState {
 
     public boolean showStructures = true;
     public boolean showDone = true;
+    /** The mob levels of the area. The minimap has a setting of its own. */
+    public boolean showLevels;
     public boolean legendCollapsed;
     /** Where the legend has no room of its own it starts collapsed; opened anyway. */
     public boolean legendOpenWithoutRoom;

@@ -1,0 +1,6 @@
+{
+    "default": {"min": 1, "max": 40},
+    "dimensions": {
+        "minecraft:the_end": {"min": 55, "max": 80}
+    }
+}

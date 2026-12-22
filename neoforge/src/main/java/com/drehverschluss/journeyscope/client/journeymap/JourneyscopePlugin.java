@@ -2,6 +2,7 @@ package com.drehverschluss.journeyscope.client.journeymap;
 
 import com.drehverschluss.journeyscope.Constants;
 import com.drehverschluss.journeyscope.client.ClientStore;
+import com.drehverschluss.journeyscope.client.LevelField;
 import com.drehverschluss.journeyscope.client.MapState;
 import java.util.HashSet;
 import java.util.Set;
@@ -23,12 +24,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Entry point for JourneyMap, which finds this class by its annotation. Connects its events with markers, hover text and legend. */
+/** Entry point for JourneyMap, which finds this class by its annotation. Connects its events with markers, mob levels, hover text and legend. */
 @JourneyMapPlugin(apiVersion = "2.0.0")
 public class JourneyscopePlugin implements IClientPlugin {
     private static final Set<String> FAILED = new HashSet<>();
 
     private MarkerLayer markers;
+    private LevelLayer levels;
     private Legend legend;
     /** The left button went down on the legend; dragging belongs to it until the next click. */
     private boolean pressedLegend;
@@ -41,14 +43,22 @@ public class JourneyscopePlugin implements IClientPlugin {
     @Override
     public void initialize(IClientAPI api) {
         markers = new MarkerLayer(api);
-        legend = new Legend(markers);
+        levels = new LevelLayer(api, LevelField.SURFACE);
+        legend = new Legend(markers, levels);
         MapOptions.register();
         ClientStore.addListener(markers);
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> safely("tick", event, e -> markers.tick()));
+        ClientStore.addListener(levels);
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> {
+            safely("tick", event, e -> markers.tick());
+            safely("levels", event, e -> levels.tick());
+        });
 
         // JourneyMap may lose overlays between two worlds, so everything is shown again whenever it starts mapping
         subscribe(ClientEventRegistry.MAPPING_EVENT, "mapping", event -> {
-            if (event.getStage() == MappingEvent.Stage.MAPPING_STARTED) Minecraft.getInstance().execute(markers::showAll);
+            if (event.getStage() == MappingEvent.Stage.MAPPING_STARTED) {
+                Minecraft.getInstance().execute(markers::showAll);
+                Minecraft.getInstance().execute(levels::showAll);
+            }
         });
         subscribe(FullscreenEventRegistry.ADDON_BUTTON_DISPLAY_EVENT, "buttons", this::addButtons);
         subscribe(FullscreenEventRegistry.FULLSCREEN_RENDER_EVENT, "drawing", this::render);
@@ -86,6 +96,12 @@ public class JourneyscopePlugin implements IClientPlugin {
             state.save();
             markers.refresh();
         });
+        if (!levels.hasLevels()) return; // none in this dimension
+        buttons.addThemeToggleButton(I18n.get("journeyscope.map.button.levels"), icon("button_levels"), state.showLevels, button -> {
+            button.toggle();
+            state.showLevels = button.getToggled();
+            state.save();
+        });
     }
 
     private static ResourceLocation icon(String name) {
@@ -94,8 +110,9 @@ public class JourneyscopePlugin implements IClientPlugin {
 
     private void render(FullscreenRenderEvent event) {
         markers.setMap(event.getFullscreen());
+        levels.setMap(event.getFullscreen());
         FullscreenAreas areas = new FullscreenAreas(event.getFullscreen(), event.getGraphics());
-        legend.render(event.getGraphics(), areas, event.getMouseX(), event.getMouseY());
+        legend.render(event.getGraphics(), event.getFullscreen(), areas, event.getMouseX(), event.getMouseY());
         if (!legend.contains(event.getMouseX(), event.getMouseY())) HoverText.render(event, markers, areas, legend.area());
     }
 

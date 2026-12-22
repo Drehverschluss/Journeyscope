@@ -3,6 +3,7 @@ package com.drehverschluss.journeyscope.client.journeymap;
 import com.drehverschluss.journeyscope.Constants;
 import journeymap.api.v2.client.option.BooleanOption;
 import journeymap.api.v2.client.option.FloatOption;
+import journeymap.api.v2.client.option.IntegerOption;
 import journeymap.api.v2.client.option.OptionCategory;
 import journeymap.api.v2.common.event.ClientEventRegistry;
 
@@ -12,10 +13,12 @@ import journeymap.api.v2.common.event.ClientEventRegistry;
  */
 @SuppressWarnings("removal")
 final class MapOptions {
-    record Values(float markerSize, float hoverSize, boolean minimapMarkers, boolean legend) {}
+    record Values(float markerSize, float hoverSize, boolean minimapMarkers, boolean legend, float levelOpacity, boolean minimapLevels) {}
 
-    private static final Values DEFAULTS = new Values(1, 1, true, true);
+    private static final Values DEFAULTS = new Values(1, 1, true, true, 0.5f, false);
     private static final float MIN = 0.5f, MAX = 3, STEP = 0.25f;
+    /** Percent. */
+    private static final int MIN_OPACITY = 10, MAX_OPACITY = 100;
     private static boolean available;
 
     private MapOptions() {}
@@ -57,7 +60,8 @@ final class MapOptions {
 
     private static final class Handles {
         private static FloatOption markerSize, hoverSize;
-        private static BooleanOption minimapMarkers, legend;
+        private static IntegerOption levelOpacity;
+        private static BooleanOption minimapMarkers, legend, minimapLevels;
 
         /** The event comes again with every world, but only the options created first are connected to the file. */
         static void subscribe() {
@@ -68,17 +72,22 @@ final class MapOptions {
                 hoverSize = new FloatOption(category, "hoverSize", "journeyscope.options.hoverSize", DEFAULTS.hoverSize, MIN, MAX, STEP, 2);
                 minimapMarkers = new BooleanOption(category, "minimapMarkers", "journeyscope.options.minimapMarkers", DEFAULTS.minimapMarkers);
                 legend = new BooleanOption(category, "legend", "journeyscope.options.legend", DEFAULTS.legend);
+                levelOpacity = new IntegerOption(category, "levelOpacity", "journeyscope.options.levelOpacity", Math.round(DEFAULTS.levelOpacity * 100), MIN_OPACITY, MAX_OPACITY);
+                minimapLevels = new BooleanOption(category, "minimapLevels", "journeyscope.options.minimapLevels", DEFAULTS.minimapLevels);
                 size.setSortOrder(1);
                 hoverSize.setSortOrder(2);
                 minimapMarkers.setSortOrder(3);
                 legend.setSortOrder(4);
+                levelOpacity.setSortOrder(5);
+                minimapLevels.setSortOrder(6);
                 markerSize = size;
                 available = true;
             }));
         }
 
         static Values read() {
-            return new Values(round(markerSize.get()), round(hoverSize.get()), minimapMarkers.get(), legend.get());
+            return new Values(round(markerSize.get()), round(hoverSize.get()), minimapMarkers.get(), legend.get(),
+                Math.clamp(levelOpacity.get(), MIN_OPACITY, MAX_OPACITY) / 100f, minimapLevels.get());
         }
     }
 }

@@ -29,6 +29,7 @@
     "journeyscope.kind.ships": "Ships",
     "journeyscope.kind.other": "Other",
     "journeyscope.map.legend": "Structures",
+    "journeyscope.map.levels": "Mob Levels",
     "journeyscope.map.done": "Done",
     "journeyscope.map.level": "Mob level %s",
     "journeyscope.map.zone.unknown": "Tier ?",
@@ -44,8 +45,9 @@
     "journeyscope.map.menu.waypoint": "Create Waypoint",
     "journeyscope.map.button.structures": "Show Structures",
     "journeyscope.map.button.done": "Show Done Structures",
+    "journeyscope.map.button.levels": "Show Mob Levels",
     "journeyscope.options": "Journeyscope",
-    "journeyscope.options.tooltip": "Structure markers on the map.",
+    "journeyscope.options.tooltip": "Structure markers and mob levels on the map.",
     "journeyscope.options.markerSize": "Marker Size",
     "journeyscope.options.markerSize.tooltip": "Size of the structure markers, in steps of 0.25.",
     "journeyscope.options.hoverSize": "Hover Text Size",
@@ -53,5 +55,9 @@
     "journeyscope.options.minimapMarkers": "Markers on the Minimap",
     "journeyscope.options.minimapMarkers.tooltip": "Show the structure markers on the minimap too.",
     "journeyscope.options.legend": "Show Legend",
-    "journeyscope.options.legend.tooltip": "Show the legend at the bottom left of the fullscreen map. Click a line to hide that kind of structure."
+    "journeyscope.options.legend.tooltip": "Show the legend at the bottom left of the fullscreen map. Click a line to hide that kind of structure.",
+    "journeyscope.options.levelOpacity": "Mob Level Opacity",
+    "journeyscope.options.levelOpacity.tooltip": "How strongly the mob levels cover the map, in percent. Low levels are always more transparent than high ones.",
+    "journeyscope.options.minimapLevels": "Mob Levels on the Minimap",
+    "journeyscope.options.minimapLevels.tooltip": "Show the mob levels on the minimap too, no matter what the button on the fullscreen map says."
 }

@@ -17,7 +17,6 @@ import journeymap.api.v2.client.IClientAPI;
 import journeymap.api.v2.client.display.Context;
 import journeymap.api.v2.client.fullscreen.IFullscreen;
 import journeymap.api.v2.client.util.UIState;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -38,8 +37,6 @@ final class MarkerView {
     private static final Step[] MINIMAP = {new Step(1, 2), new Step(0.5, 0)};
     /** No more than this, visible part and surroundings together. */
     private static final int MAX_FULLSCREEN = 800, MAX_MINIMAP = 100;
-    /** Larger than the minimap, in window pixels. */
-    private static final int MINIMAP_SIZE = 512;
 
     /** Not done first, then the higher tier. The rest only makes the choice always the same. */
     private static final Comparator<StructureEntry> IMPORTANCE = Comparator.comparing(StructureEntry::done).thenComparing(entry -> -StructureText.tier(entry))
@@ -90,7 +87,7 @@ final class MarkerView {
             if (changed) removeAll(); // chosen again when the map is back
             return changed;
         }
-        AABB visible = visible(state, map);
+        AABB visible = VisibleArea.of(ui, state, map);
         if (!changed && area != null && state.blockSize == blockSize && visible.minX >= area.minX && visible.maxX <= area.maxX && visible.minZ >= area.minZ && visible.maxZ <= area.maxZ) return false;
         blockSize = state.blockSize;
         area = visible.inflate(visible.getXsize() / 2, 0, visible.getZsize() / 2);
@@ -116,25 +113,6 @@ final class MarkerView {
             }
         }
         return true;
-    }
-
-    /**
-     * The visible part of the world. {@link UIState#blockBounds} is only right after zooming: it stays the same while the fullscreen
-     * map is dragged or the player moves.
-     */
-    private AABB visible(UIState state, @Nullable IFullscreen map) {
-        Minecraft mc = Minecraft.getInstance();
-        if (ui == Context.UI.Minimap && mc.player != null) {
-            return around(mc.player.getX(), mc.player.getZ(), Math.max(MINIMAP_SIZE / state.blockSize, state.blockBounds.getXsize()), Math.max(MINIMAP_SIZE / state.blockSize, state.blockBounds.getZsize()));
-        }
-        if (ui == Context.UI.Fullscreen && map != null) {
-            return around(map.getCenterBlockX(true), map.getCenterBlockZ(true), mc.getWindow().getScreenWidth() / state.blockSize, mc.getWindow().getScreenHeight() / state.blockSize);
-        }
-        return state.blockBounds;
-    }
-
-    private static AABB around(double x, double z, double width, double height) {
-        return new AABB(x - width / 2, 0, z - height / 2, x + width / 2, 0, z + height / 2);
     }
 
     private void removeAll() {

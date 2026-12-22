@@ -29,6 +29,7 @@
     "journeyscope.kind.ships": "Schiffe",
     "journeyscope.kind.other": "Andere",
     "journeyscope.map.legend": "Strukturen",
+    "journeyscope.map.levels": "Mob-Level",
     "journeyscope.map.done": "Erledigt",
     "journeyscope.map.level": "Mob-Level %s",
     "journeyscope.map.zone.unknown": "Stufe ?",
@@ -44,8 +45,9 @@
     "journeyscope.map.menu.waypoint": "Wegpunkt erstellen",
     "journeyscope.map.button.structures": "Strukturen anzeigen",
     "journeyscope.map.button.done": "Erledigte anzeigen",
+    "journeyscope.map.button.levels": "Mob-Level anzeigen",
     "journeyscope.options": "Journeyscope",
-    "journeyscope.options.tooltip": "Struktur-Marker auf der Karte.",
+    "journeyscope.options.tooltip": "Struktur-Marker und Mob-Level auf der Karte.",
     "journeyscope.options.markerSize": "Größe der Marker",
     "journeyscope.options.markerSize.tooltip": "Größe der Struktur-Marker, in Schritten von 0,25.",
     "journeyscope.options.hoverSize": "Größe des Hovertexts",
@@ -53,5 +55,9 @@
     "journeyscope.options.minimapMarkers": "Marker auf der Minimap",
     "journeyscope.options.minimapMarkers.tooltip": "Zeigt die Struktur-Marker auch auf der Minimap.",
     "journeyscope.options.legend": "Legende anzeigen",
-    "journeyscope.options.legend.tooltip": "Zeigt die Legende unten links in der großen Karte. Ein Klick auf eine Zeile blendet diese Art von Struktur aus."
+    "journeyscope.options.legend.tooltip": "Zeigt die Legende unten links in der großen Karte. Ein Klick auf eine Zeile blendet diese Art von Struktur aus.",
+    "journeyscope.options.levelOpacity": "Deckkraft der Mob-Level",
+    "journeyscope.options.levelOpacity.tooltip": "Wie stark die Mob-Level die Karte überdecken, in Prozent. Niedrige Level sind immer durchsichtiger als hohe.",
+    "journeyscope.options.minimapLevels": "Mob-Level auf der Minimap",
+    "journeyscope.options.minimapLevels.tooltip": "Zeigt die Mob-Level auch auf der Minimap, unabhängig vom Knopf in der großen Karte."
 }
