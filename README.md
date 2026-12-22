@@ -1,32 +1,122 @@
-# MultiLoader Template
+<!-- Logo will be added later:
+<p align="center">
+  <img src="common/src/main/resources/journeyscope_logo.png" alt="Journeyscope" width="160">
+</p>
+-->
 
-This project provides a Gradle project template that can compile Minecraft mods for multiple modloaders using a common project for the sources. This project does not require any third party libraries or dependencies. If you have any questions or want to discuss the project, please join our [Discord](https://discord.myceliummod.network).
+<h1 align="center">Journeyscope</h1>
 
-## Getting Started
+<p align="center">
+  <img alt="Minecraft 1.21.1" src="https://img.shields.io/badge/Minecraft-1.21.1-5b8731">
+  <img alt="NeoForge" src="https://img.shields.io/badge/NeoForge-21.1-e68c37">
+  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-blue">
+  <img alt="Requires JourneyMap" src="https://img.shields.io/badge/Requires-JourneyMap-2f7fb5">
+</p>
 
-### IntelliJ IDEA
-This guide will show how to import the MultiLoader Template into IntelliJ IDEA. The setup process is roughly equivalent to setting up the modloaders independently and should be very familiar to anyone who has worked with their MDKs.
+> **Work in progress.** Journeyscope is in early development. The current version is only the project base: it loads, but it does not show anything on the map yet. Everything marked as *planned* below describes where I am taking it, not what it does today.
 
-1. Clone or download this repository to your computer.
-2. Configure the project by setting the properties in the `gradle.properties` file. You will also need to change the `rootProject.name`  property in `settings.gradle`, this should match the folder name of your project, or else IDEA may complain.
-3. Open the template's root folder as a new project in IDEA. This is the folder that contains this README.md file and the gradlew executable.
-4. If your default JVM/JDK is not Java 25 you will encounter an error when opening the project. This error is fixed by going to `File > Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JVM` and changing the value to a valid Java 25 JVM. You will also need to set the Project SDK to Java 25. This can be done by going to `File > Project Structure > Project SDK`. Once both have been set open the Gradle tab in IDEA and click the refresh button to reload the project.
-5. Open your Run/Debug Configurations. Under the `Application` category there should now be options to run NeoForge projects, and under the `Gradle` category there should now be options to run Fabric projects. Select one of the client options and try to run it.
-6. Assuming you were able to run the game in step 5 your workspace should now be set up.
+> **Unofficial addon.** Journeyscope is an unofficial addon, not made by, affiliated with or endorsed by the JourneyMap team.
 
-### Eclipse
-While it is possible to use this template in Eclipse it is not recommended. During the development of this template multiple critical bugs and quirks related to Eclipse were found at nearly every level of the required build tools. While we continue to work with these tools to report and resolve issues support for projects like these are not there yet. For now Eclipse is considered unsupported by this project. The development cycle for build tools is notoriously slow so there are no ETAs available.
+Journeyscope is a NeoForge addon for JourneyMap on Minecraft 1.21.1 (Java 21). The goal: structures you have discovered appear on your map with their dungeon tier and mob level, together with a level view of the area you have explored. You see which dungeon fits you and where the land gets too dangerous, and you can check off the places you are done with.
 
-## Development Guide
-When using this template the majority of your mod should be developed in the `common` project. The `common` project is compiled against the vanilla game and is used to hold code that is shared between the different loader-specific versions of your mod. The `common` project has no knowledge or access to ModLoader specific code, apis, or concepts. Code that requires something from a specific loader must be done through the project that is specific to that loader, such as the `fabric` or `neoforge` projects.
+> **Client & Server.** The client does not know where structures are, so Journeyscope belongs on the server and on every client. In singleplayer, one installation is enough.
+>
+> **JourneyMap on the client only.** Every client with Journeyscope needs JourneyMap. A dedicated server does not.
+>
+> **Joining should always work** (*planned*, there is no networking yet). If only the server or only the client has Journeyscope, you should still be able to join; the map then simply shows nothing extra.
 
-Loader specific projects such as the `fabric` and `neoforge` project are used to load the `common` project into the game. These projects also define code that is specific to that loader. Loader specific projects can access all the code in the `common` project. It is important to remember that the `common` project can not access code from loader specific projects.
+## Screenshots
 
-## Removing Platforms and Loaders
-While this template has support for many modloaders, new loaders may appear in the future, and existing loaders may become less relevant.
+<!-- Screenshots will be added later. -->
 
-Removing loader specific projects is as easy as deleting the folder, and removing the `include('projectname')` line from the `settings.gradle` file.
-For example if you wanted to remove support for `forge` you would follow the following steps:
+## How it works
 
-1. Delete the subproject folder. For example, delete `MultiLoader-Template/forge`.
-2. Remove the project from `settings.gradle`. For example, remove `include('forge')`. 
+All planned, none of this is in the current version yet:
+
+- **Discovering** (*planned*): the server looks for structures around each player, only in chunks that are already loaded. It never loads or generates chunks for this. A structure counts as discovered once you are close to it, measured in every direction, so a walk on the surface does not reveal what is hidden deep below.
+- **Saving** (*planned*): discoveries and check marks are saved per player in the world, so they are still there when you play from another PC.
+- **Showing** (*planned*): the server sends each player their own discoveries, and the client draws them through JourneyMap's public API. JourneyMap keeps drawing the map itself.
+
+<!-- Technical details (network, saved data, performance) will be added later. -->
+
+## Installation
+
+1. Install NeoForge `21.1` (`21.1.265` or newer) for Minecraft `1.21.1`.
+2. Install JourneyMap (`1.21.1-6.0.11` or newer) on every client.
+3. Put `journeyscope-neoforge-<version>+1.21.1.jar` into the `mods` folder of the **server and of every client**.
+4. Optional (*planned*): install Dungeon Difficulty and Dynamic Difficulty for dungeon tiers and mob levels.
+
+<!-- Table with tested versions will be added later. -->
+
+## What it does
+
+Planned building blocks (none of this is in the current version yet):
+
+- **Structure markers** (*planned*): every structure you have discovered gets a marker with its name, dungeon tier and mob level.
+- **Level view** (*planned*): a translucent layer that shows the mob level of the area you have explored.
+- **Check off places** (*planned*): mark a structure as done, and undo it the same way. Places you are done with are drawn paler or hidden.
+- **Map buttons** (*planned*): turn markers and level view on and off right in the fullscreen map.
+
+## Configuration
+
+<!-- Will be added later. -->
+
+There is no config yet. Planned are, among others, the discovery distance on the server, and the opacity and marker size on the client.
+
+## Data-driven customization
+
+<!-- Will be added later (planned: a structure tag for hidden structures, structure names). -->
+
+Nothing yet. The plan is that packs can hide structures from the map with a tag, so small ones such as wells and ruins do not fill it up.
+
+## Mod compatibility
+
+| Mod | Needed | What it is for |
+|---|---|---|
+| JourneyMap | required on the client | The map Journeyscope adds to |
+| Dungeon Difficulty | optional (*planned*) | Dungeon tier of a structure |
+| Dynamic Difficulty | optional (*planned*) | Mob level of structures and of the area |
+
+Without the two difficulty mods, the markers will still show the names of the structures. Journeyscope only compiles against JourneyMap's public API and ships neither the API nor JourneyMap.
+
+<!-- Tested versions and more integrations will be added later. -->
+
+## Project layout
+
+The project uses the MultiLoader layout: shared code in `common`, loader-specific code in one module per loader. For now there is only a NeoForge module; a Fabric module can be added later.
+
+| Module | Content |
+|---|---|
+| `common` | Shared code and all resources (language files). Compiles against vanilla Minecraft only, no loader classes and no JourneyMap. `platform/` holds the service interfaces for everything that differs between loaders |
+| `neoforge` | The `@Mod` entry points (`JourneyscopeNeoForge`, `JourneyscopeNeoForgeClient`), the NeoForge implementations of the services, the JourneyMap integration (*planned*) and `neoforge.mods.toml` |
+| `buildSrc` | Shared Gradle setup of the modules (`multiloader-common`, `multiloader-loader`) |
+
+## Development
+
+Requires Java 21. Gradle 9.2.1 (wrapper), ModDevGradle, NeoForge 21.1.
+
+- The JourneyMap API comes from the JourneyMap Maven (`info.journeymap:journeymap-api-neoforge`, compile only) and JourneyMap itself from the Modrinth Maven (dev client only), so no local jars are needed to build or run.
+- `runServer` starts without JourneyMap on purpose: this shows that the server part never needs it. Start client and server in separate Gradle calls.
+- For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`. Put the mod jars you want to test with there.
+
+```
+./gradlew build                  # jar in neoforge/build/libs (journeyscope-neoforge-<version>+1.21.1.jar)
+./gradlew :neoforge:runClient    # dev client with JourneyMap (game directory run/)
+./gradlew :neoforge:runServer    # dev dedicated server without JourneyMap (game directory run/, accept the EULA in run/eula.txt)
+```
+
+### Testing
+
+<!-- Testing steps will be added later. -->
+
+1. `runServer` starts up to "Done" without JourneyMap in the mod list.
+2. `runClient` starts with Journeyscope and JourneyMap in the mod list; JourneyMap works as usual.
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE).
+
+- The project is based on the [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template) by Jared (CC0-1.0).
+- [JourneyMap](https://www.curseforge.com/minecraft/mc-mods/journeymap) is made by Techbrew and Mysticdrew, all rights reserved. Journeyscope is not made by, affiliated with or endorsed by the JourneyMap team and contains none of its code or assets.
+- Journeyscope is not affiliated with any of the other mods it integrates with either.
+- Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Journeyscope/issues). Please report problems with Journeyscope there, not to the JourneyMap team.

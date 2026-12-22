@@ -3,35 +3,46 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// The dev server runs without JourneyMap: it is only required on the client, and this way the server check shows that the
+// server part never needs a JourneyMap class. The task names are an input of the configuration cache, so both variants
+// are cached separately. Start client and server in separate Gradle calls.
+def serverRun = gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).endsWith('runserver') }
+
 neoForge {
-    version = neoforge_version
-    // Automatically enable neoforge AccessTransformers if the file exists
+    version = neo_version
+    // The access transformer of common also applies here
     def at = project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
     }
+    parchment {
+        minecraftVersion = parchment_minecraft_version
+        mappingsVersion = parchment_mappings_version
+    }
+
     runs {
-        configureEach {
-            systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
-            ideName = "NeoForge ${it.name.capitalize()} (${project.path})" // Unify the run config names with fabric
-        }
+        // Client and server share the run/ folder in the repository root.
+        // No data run: Journeyscope has no generated resources yet.
         client {
             client()
-            gameDirectory = this.mkdir(this.file('runs/client'))
+            gameDirectory = rootProject.file('run')
         }
-        data {
-            clientData()
-            gameDirectory = this.mkdir(this.file('runs/data'))
-            // DataGen can be run by - "./gradlew :neoforge:runData" in Terminal.
-            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-        }
+
         server {
             server()
-            this.file('runs/server').createParentDirectories()
-            gameDirectory = this.mkdir(this.file('runs/server'))
+            gameDirectory = rootProject.file('run')
+            programArgument '--nogui'
+        }
+
+        configureEach {
+            ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            // "REGISTRIES": for firing of registry events
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
         }
     }
+
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
@@ -39,23 +50,27 @@ neoForge {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+// 'localRuntime': present in the dev runs only, never pulled by dependents of this mod
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
 
-// Implement mcgradleconventions loader attribute
-def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
-['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements'].each { variant ->
-    configurations.named(variant) {
-        attributes {
-            attribute(loaderAttribute, 'neoforge')
-        }
+dependencies {
+    // JourneyMap (required on the client): compiled against its public API only, never shipped in the jar.
+    // NeoForge module only; common compiles against vanilla and never sees JourneyMap.
+    compileOnly("info.journeymap:journeymap-api-neoforge:${journeymap_api_version}") { transitive = false }
+    // JourneyMap itself: dev client only (its jar brings the API along)
+    if (!serverRun) {
+        localRuntime("maven.modrinth:journeymap:${journeymap_version}") { transitive = false }
     }
+
+    // Local test mods (git-ignored libs/test), only present in the dev runs
+    localRuntime fileTree(dir: rootProject.file('libs/test'), include: '*.jar')
 }
-sourceSets.configureEach {
-    [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName, it.getTaskName(null, 'jarJar')].each { variant ->
-        configurations.named(variant) {
-            attributes {
-                attribute(loaderAttribute, 'neoforge')
-            }
-        }
-    }
+
+// Separate jar per loader: journeyscope-neoforge-<mod_version>+<minecraft_version>.jar
+// (the metadata keeps the plain mod_version)
+base {
+    archivesName = "${mod_id}-neoforge"
 }
+version = "${mod_version}+${minecraft_version}"
