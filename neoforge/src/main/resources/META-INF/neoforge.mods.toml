@@ -31,3 +31,18 @@ description='''${mod_description}'''
     versionRange="${journeymap_version_range}"
     ordering="NONE"
     side="CLIENT"
+
+# Both optional: only their zones and mob levels are missing without them.
+[[dependencies.${mod_id}]]
+    modId="dungeon_difficulty"
+    type="optional"
+    versionRange="${dungeon_difficulty_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="dynamic_difficulty"
+    type="optional"
+    versionRange="${dynamic_difficulty_version_range}"
+    ordering="NONE"
+    side="BOTH"

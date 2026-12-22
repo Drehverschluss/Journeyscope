@@ -1,1 +1,12 @@
-{}
+{
+    "commands.journeyscope.list.header": "%s hat %s Strukturen in %s entdeckt.",
+    "commands.journeyscope.list.line": "%s. %s, %s Blöcke entfernt, %s, Level %s bis %s, Y %s bis %s",
+    "commands.journeyscope.list.done": "[erledigt]",
+    "commands.journeyscope.zone.unknown": "Zone noch nicht bekannt",
+    "commands.journeyscope.zone.none": "keine Zone",
+    "commands.journeyscope.done.on": "%s ist als erledigt markiert.",
+    "commands.journeyscope.done.off": "%s ist nicht mehr als erledigt markiert.",
+    "commands.journeyscope.reset": "Alle Entdeckungen von %s gelöscht.",
+    "commands.journeyscope.error.not_installed": "Der Client dieses Spielers hat Journeyscope nicht.",
+    "commands.journeyscope.error.no_list": "Diese Nummer gibt es nicht. Führe zuerst /journeyscope list aus."
+}

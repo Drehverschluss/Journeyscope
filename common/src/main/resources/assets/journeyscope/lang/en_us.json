@@ -1,1 +1,12 @@
-{}
+{
+    "commands.journeyscope.list.header": "%s has discovered %s structures in %s.",
+    "commands.journeyscope.list.line": "%s. %s, %s blocks away, %s, level %s to %s, Y %s to %s",
+    "commands.journeyscope.list.done": "[done]",
+    "commands.journeyscope.zone.unknown": "zone not known yet",
+    "commands.journeyscope.zone.none": "no zone",
+    "commands.journeyscope.done.on": "%s is marked as done.",
+    "commands.journeyscope.done.off": "%s is no longer marked as done.",
+    "commands.journeyscope.reset": "Deleted all discoveries of %s.",
+    "commands.journeyscope.error.not_installed": "This player's client does not have Journeyscope.",
+    "commands.journeyscope.error.no_list": "There is no such number. Run /journeyscope list first."
+}

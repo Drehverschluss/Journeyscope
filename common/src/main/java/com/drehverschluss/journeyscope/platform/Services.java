@@ -1,7 +1,10 @@
 package com.drehverschluss.journeyscope.platform;
 
 import com.drehverschluss.journeyscope.Constants;
+import com.drehverschluss.journeyscope.platform.services.IDifficultyHelper;
+import com.drehverschluss.journeyscope.platform.services.INetworkHelper;
 import com.drehverschluss.journeyscope.platform.services.IPlatformHelper;
+import com.drehverschluss.journeyscope.platform.services.IServerSettings;
 import java.util.ServiceLoader;
 
 /**
@@ -11,6 +14,9 @@ import java.util.ServiceLoader;
  */
 public final class Services {
     public static final IPlatformHelper PLATFORM = load(IPlatformHelper.class);
+    public static final INetworkHelper NETWORK = load(INetworkHelper.class);
+    public static final IServerSettings SETTINGS = load(IServerSettings.class);
+    public static final IDifficultyHelper DIFFICULTY = load(IDifficultyHelper.class);
 
     private Services() {}
 
