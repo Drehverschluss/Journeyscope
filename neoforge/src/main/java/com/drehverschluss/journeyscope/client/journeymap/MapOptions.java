@@ -15,7 +15,7 @@ import journeymap.api.v2.common.event.ClientEventRegistry;
 final class MapOptions {
     record Values(float markerSize, float hoverSize, boolean minimapMarkers, boolean legend, float levelOpacity, boolean minimapLevels) {}
 
-    private static final Values DEFAULTS = new Values(1, 1, true, true, 0.5f, false);
+    private static final Values DEFAULTS = new Values(1, 1, true, true, 0.5f, true);
     private static final float MIN = 0.5f, MAX = 3, STEP = 0.25f;
     /** Percent. */
     private static final int MIN_OPACITY = 10, MAX_OPACITY = 100;

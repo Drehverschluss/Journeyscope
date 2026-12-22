@@ -93,7 +93,7 @@
     "journeyscope.options.levelOpacity": "Deckkraft der Mob-Level",
     "journeyscope.options.levelOpacity.tooltip": "Wie stark die Mob-Level die Karte überdecken, in Prozent. Niedrige Level sind immer durchsichtiger als hohe.",
     "journeyscope.options.minimapLevels": "Mob-Level auf der Minimap",
-    "journeyscope.options.minimapLevels.tooltip": "Zeigt die Mob-Level auch auf der Minimap, unabhängig vom Knopf in der großen Karte.",
+    "journeyscope.options.minimapLevels.tooltip": "Zeigt die Mob-Level auch auf der Minimap, solange sie mit dem Knopf in der großen Karte eingeschaltet sind.",
     "item.journeyscope.structure_scanner_1": "Kupferner Struktur-Scanner",
     "item.journeyscope.structure_scanner_2": "Messing-Struktur-Scanner",
     "item.journeyscope.structure_scanner_3": "Amethyst-Struktur-Scanner",

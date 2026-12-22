@@ -93,7 +93,7 @@
     "journeyscope.options.levelOpacity": "Mob Level Opacity",
     "journeyscope.options.levelOpacity.tooltip": "How strongly the mob levels cover the map, in percent. Low levels are always more transparent than high ones.",
     "journeyscope.options.minimapLevels": "Mob Levels on the Minimap",
-    "journeyscope.options.minimapLevels.tooltip": "Show the mob levels on the minimap too, no matter what the button on the fullscreen map says.",
+    "journeyscope.options.minimapLevels.tooltip": "Show the mob levels on the minimap too, while they are switched on with the button on the fullscreen map.",
     "item.journeyscope.structure_scanner_1": "Copper Structure Scanner",
     "item.journeyscope.structure_scanner_2": "Brass Structure Scanner",
     "item.journeyscope.structure_scanner_3": "Amethyst Structure Scanner",

@@ -17,7 +17,7 @@ public final class MapState {
 
     public boolean showStructures = true;
     public boolean showDone = true;
-    /** The mob levels of the area. The minimap has a setting of its own. */
+    /** The mob levels of the area, on both maps. A setting can keep them off the minimap. */
     public boolean showLevels;
     public boolean legendCollapsed;
     /** Where the legend has no room of its own it starts collapsed; opened anyway. */

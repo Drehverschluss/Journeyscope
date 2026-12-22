@@ -241,7 +241,7 @@ final class LevelLayer implements ClientStore.Listener {
             pause = PAUSE;
         }
         boolean updated = fullscreen.update(MapState.get().showLevels);
-        updated |= minimap.update(options.minimapLevels());
+        updated |= minimap.update(MapState.get().showLevels && options.minimapLevels());
         if (updated) freePictures();
     }
 
