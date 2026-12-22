@@ -4,10 +4,15 @@ import com.drehverschluss.journeyscope.data.RegionLevels;
 import com.drehverschluss.journeyscope.data.StructureEntry;
 import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.network.AreaLevelsPayload;
+import com.drehverschluss.journeyscope.network.LayerLevelsPayload;
 import com.drehverschluss.journeyscope.network.ResetPayload;
 import com.drehverschluss.journeyscope.network.SetDonePayload;
 import com.drehverschluss.journeyscope.network.StructuresPayload;
 import com.drehverschluss.journeyscope.platform.ClientServices;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntSets;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -38,10 +43,14 @@ public final class ClientStore {
 
         /** The levels of these regions have changed, see {@link RegionLevels#regionOf}. */
         void onAreaLevels(LongSet regions);
+
+        /** The same in one layer below the surface. */
+        void onLayerLevels(int layer, LongSet regions);
     }
 
     private static final Map<StructureKey, StructureEntry> STRUCTURES = new LinkedHashMap<>();
     private static final Long2ObjectMap<RegionLevels> REGIONS = new Long2ObjectOpenHashMap<>();
+    private static final Int2ObjectMap<Long2ObjectMap<RegionLevels>> LAYERS = new Int2ObjectOpenHashMap<>();
     private static final List<Listener> LISTENERS = new ArrayList<>();
     @Nullable
     private static ResourceKey<Level> dimension;
@@ -72,6 +81,17 @@ public final class ClientStore {
         return Long2ObjectMaps.unmodifiable(REGIONS);
     }
 
+    /** The layers below the surface with known levels. A layer is Y divided by 16. */
+    public static IntSet layers() {
+        return IntSets.unmodifiable(LAYERS.keySet());
+    }
+
+    /** The regions of one layer, empty if nothing is known. */
+    public static Long2ObjectMap<RegionLevels> layer(int layer) {
+        Long2ObjectMap<RegionLevels> regions = LAYERS.get(layer);
+        return regions == null ? Long2ObjectMaps.emptyMap() : Long2ObjectMaps.unmodifiable(regions);
+    }
+
     /**
      * Asks the server to check a structure off or to take the check mark back. The store changes when the answer arrives.
      *
@@ -95,14 +115,26 @@ public final class ClientStore {
 
     public static void accept(AreaLevelsPayload payload) {
         if (!payload.dimension().equals(dimension)) return;
+        LongSet changed = apply(payload.patches(), REGIONS);
+        if (!changed.isEmpty()) LISTENERS.forEach(listener -> listener.onAreaLevels(changed));
+    }
+
+    public static void accept(LayerLevelsPayload payload) {
+        if (!payload.dimension().equals(dimension)) return;
+        LongSet changed = apply(payload.patches(), LAYERS.computeIfAbsent(payload.layer(), k -> new Long2ObjectOpenHashMap<>()));
+        if (!changed.isEmpty()) LISTENERS.forEach(listener -> listener.onLayerLevels(payload.layer(), changed));
+    }
+
+    /** @return the regions that have changed */
+    private static LongSet apply(List<AreaLevelsPayload.Patch> patches, Long2ObjectMap<RegionLevels> regions) {
         LongSet changed = new LongOpenHashSet();
-        for (AreaLevelsPayload.Patch patch : payload.patches()) {
-            RegionLevels region = REGIONS.computeIfAbsent(patch.region(), k -> new RegionLevels());
+        for (AreaLevelsPayload.Patch patch : patches) {
+            RegionLevels region = regions.computeIfAbsent(patch.region(), k -> new RegionLevels());
             for (int i = 0; i < patch.indices().length; i++) {
                 if (region.set(patch.indices()[i], patch.levels()[i])) changed.add(patch.region());
             }
         }
-        if (!changed.isEmpty()) LISTENERS.forEach(listener -> listener.onAreaLevels(changed));
+        return changed;
     }
 
     /** The player has left the world. */
@@ -113,6 +145,7 @@ public final class ClientStore {
     private static void reset(@Nullable ResourceKey<Level> newDimension) {
         STRUCTURES.clear();
         REGIONS.clear();
+        LAYERS.clear();
         dimension = newDimension;
         LISTENERS.forEach(listener -> listener.onReset(newDimension));
     }

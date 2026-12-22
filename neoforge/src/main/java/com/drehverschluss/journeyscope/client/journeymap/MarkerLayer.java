@@ -97,6 +97,9 @@ final class MarkerLayer implements ClientStore.Listener {
     @Override
     public void onAreaLevels(LongSet regions) {}
 
+    @Override
+    public void onLayerLevels(int layer, LongSet regions) {}
+
     // ---- showing
 
     /** The fullscreen map is being drawn. */

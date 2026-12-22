@@ -18,4 +18,9 @@ public class NeoForgeServerSettings implements IServerSettings {
     public int areaRadius() {
         return ServerConfig.AREA_RADIUS.get();
     }
+
+    @Override
+    public int caveRadius() {
+        return ServerConfig.CAVE_RADIUS.get();
+    }
 }

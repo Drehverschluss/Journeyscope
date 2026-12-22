@@ -2,7 +2,6 @@ package com.drehverschluss.journeyscope.client.journeymap;
 
 import com.drehverschluss.journeyscope.Constants;
 import com.drehverschluss.journeyscope.client.ClientStore;
-import com.drehverschluss.journeyscope.client.LevelField;
 import com.drehverschluss.journeyscope.client.MapState;
 import java.util.HashSet;
 import java.util.Set;
@@ -22,6 +21,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** Entry point for JourneyMap, which finds this class by its annotation. Connects its events with markers, mob levels, hover text and legend. */
@@ -43,7 +43,7 @@ public class JourneyscopePlugin implements IClientPlugin {
     @Override
     public void initialize(IClientAPI api) {
         markers = new MarkerLayer(api);
-        levels = new LevelLayer(api, LevelField.SURFACE);
+        levels = new LevelLayer(api);
         legend = new Legend(markers, levels);
         MapOptions.register();
         ClientStore.addListener(markers);
@@ -52,6 +52,10 @@ public class JourneyscopePlugin implements IClientPlugin {
             safely("tick", event, e -> markers.tick());
             safely("levels", event, e -> levels.tick());
         });
+
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseButtonPressed.Post.class, event -> levels.mouseUsed());
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseButtonReleased.Post.class, event -> levels.mouseUsed());
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseDragged.Post.class, event -> levels.mouseUsed());
 
         // JourneyMap may lose overlays between two worlds, so everything is shown again whenever it starts mapping
         subscribe(ClientEventRegistry.MAPPING_EVENT, "mapping", event -> {

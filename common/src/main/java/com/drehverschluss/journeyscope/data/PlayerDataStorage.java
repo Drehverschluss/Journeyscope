@@ -1,6 +1,7 @@
 package com.drehverschluss.journeyscope.data;
 
 import com.drehverschluss.journeyscope.Constants;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -109,19 +110,32 @@ public final class PlayerDataStorage {
             ListTag structures = new ListTag();
             dimension.structures.values().forEach(entry -> structures.add(write(entry)));
             tag.put("structures", structures);
-            ListTag regions = new ListTag();
-            dimension.regions.long2ObjectEntrySet().forEach(region -> {
-                CompoundTag r = new CompoundTag();
-                r.putInt("x", ChunkPos.getX(region.getLongKey()));
-                r.putInt("z", ChunkPos.getZ(region.getLongKey()));
-                r.putByteArray("levels", region.getValue().toBytes());
-                regions.add(r);
+            tag.put("regions", write(dimension.regions));
+            // missing in files from before there were layers
+            ListTag layers = new ListTag();
+            dimension.layers.int2ObjectEntrySet().forEach(layer -> {
+                CompoundTag l = new CompoundTag();
+                l.putInt("layer", layer.getIntKey());
+                l.put("regions", write(layer.getValue()));
+                layers.add(l);
             });
-            tag.put("regions", regions);
+            if (!layers.isEmpty()) tag.put("layers", layers);
             dimensions.put(id.toString(), tag);
         });
         root.put("dimensions", dimensions);
         return root;
+    }
+
+    private static ListTag write(Long2ObjectMap<RegionLevels> regions) {
+        ListTag list = new ListTag();
+        regions.long2ObjectEntrySet().forEach(region -> {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("x", ChunkPos.getX(region.getLongKey()));
+            tag.putInt("z", ChunkPos.getZ(region.getLongKey()));
+            tag.putByteArray("levels", region.getValue().toBytes());
+            list.add(tag);
+        });
+        return list;
     }
 
     private static CompoundTag write(StructureEntry entry) {
@@ -156,12 +170,17 @@ public final class PlayerDataStorage {
                 StructureEntry entry = readEntry((CompoundTag) t);
                 dimension.structures.put(entry.key(), entry);
             }
-            for (Tag t : tag.getList("regions", Tag.TAG_COMPOUND)) {
-                CompoundTag r = (CompoundTag) t;
-                dimension.regions.put(ChunkPos.asLong(r.getInt("x"), r.getInt("z")), RegionLevels.fromBytes(r.getByteArray("levels")));
-            }
+            readRegions(tag, dimension.regions);
+            for (Tag t : tag.getList("layers", Tag.TAG_COMPOUND)) readRegions((CompoundTag) t, dimension.layer(((CompoundTag) t).getInt("layer")));
         }
         return data;
+    }
+
+    private static void readRegions(CompoundTag tag, Long2ObjectMap<RegionLevels> regions) {
+        for (Tag t : tag.getList("regions", Tag.TAG_COMPOUND)) {
+            CompoundTag region = (CompoundTag) t;
+            regions.put(ChunkPos.asLong(region.getInt("x"), region.getInt("z")), RegionLevels.fromBytes(region.getByteArray("levels")));
+        }
     }
 
     private static StructureEntry readEntry(CompoundTag tag) {

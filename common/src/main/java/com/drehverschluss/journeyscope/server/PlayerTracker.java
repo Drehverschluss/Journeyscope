@@ -9,16 +9,23 @@ import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.difficulty.LevelSource;
 import com.drehverschluss.journeyscope.difficulty.ZoneSource;
 import com.drehverschluss.journeyscope.platform.Services;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -32,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Discovers for one player who is online: decides when to search, holds the open jobs and applies their results. Jobs run in the
- * order search, values of the found structures, level of the area.
+ * order search, values of the found structures, level of the area, levels below the surface.
  */
 final class PlayerTracker {
     /** Blocks of movement in any direction, also up and down, after which a new search starts. Less for a small discovery range. */
@@ -49,9 +56,14 @@ final class PlayerTracker {
     private static final class Session {
         final Set<StructureKey> structures = new HashSet<>();
         final LongSet chunks = new LongOpenHashSet();
+        /** Below the surface, by layer. */
+        final Int2ObjectMap<LongSet> layers = new Int2ObjectOpenHashMap<>();
         /** Structures with missing values, and the server tick from which on they may be asked again. */
         final Map<StructureKey, Integer> incomplete = new HashMap<>();
     }
+
+    /** A chunk in one layer below the surface. */
+    private record CaveChunk(long pos, int layer) {}
 
     private record Found(StructureKey key, StructureStart start) {}
 
@@ -69,6 +81,7 @@ final class PlayerTracker {
     private final Map<ResourceKey<Level>, Session> sessions = new HashMap<>();
     private final Deque<Found> foundQueue = new ArrayDeque<>();
     private final LongLinkedOpenHashSet areaQueue = new LongLinkedOpenHashSet();
+    private final Set<CaveChunk> caveQueue = new LinkedHashSet<>();
 
     private ServerPlayer player;
     private ServerLevel level;
@@ -76,18 +89,24 @@ final class PlayerTracker {
     private BlockPos lastPos;
     private BlockPos lastSearch;
     private long lastChunk;
-    private boolean areaActive;
+    /** Are levels collected at all? */
+    private boolean levelsActive;
+    /** The layers that are measured at the place of the player, see {@link CaveLayers}. */
+    private int[] layers = CaveLayers.NONE;
     @Nullable
     private StructureSearch search;
     private boolean areaScan;
+    private boolean caveScan;
     private boolean searchMissing;
     private boolean valuesMissing;
     private boolean areaMissing;
+    private boolean caveMissing;
     private int retries;
     private int retryIn;
     /** Settings of the last search and the last look at the area: a change in the config takes effect without moving. */
     private int searchedRange;
     private int scannedRadius;
+    private int scannedCaveRadius;
 
     PlayerTracker(ServerPlayer player, PlayerData data, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
         this.data = data;
@@ -105,24 +124,30 @@ final class PlayerTracker {
         if (current.serverLevel() != level) enter(current.serverLevel());
         else if (respawned || pos.distSqr(lastPos) > TELEPORT_DISTANCE * TELEPORT_DISTANCE) relocated();
         lastPos = pos;
-        if (areaActive != isAreaActive()) {
+        if (levelsActive != isLevelsActive()) {
             sendAll();
-            areaScan = true;
+            areaScan = caveScan = true;
         }
         if (scannedRadius != Services.SETTINGS.areaRadius()) areaScan = true;
+        if (scannedCaveRadius != Services.SETTINGS.caveRadius()) caveScan = true;
 
         long chunk = ChunkPos.asLong(pos);
         if (chunk != lastChunk) {
             lastChunk = chunk;
-            areaScan = true;
+            areaScan = caveScan = true;
+        }
+        int[] now = CaveLayers.around(level, pos);
+        if (!Arrays.equals(now, layers)) {
+            layers = now;
+            caveScan = true;
         }
         if (search == null) {
             if (retries > 0 && --retryIn <= 0) {
-                if (searchMissing || valuesMissing || areaMissing) {
+                if (searchMissing || valuesMissing || areaMissing || caveMissing) {
                     retries--;
                     retryIn = RETRY_PAUSE;
                     startSearch(pos);
-                    areaScan = true;
+                    areaScan = caveScan = true;
                 } else {
                     retries = 0;
                 }
@@ -140,6 +165,8 @@ final class PlayerTracker {
         search = null;
         foundQueue.clear();
         areaQueue.clear();
+        caveQueue.clear();
+        layers = CaveLayers.NONE;
         relocated();
         sendAll();
     }
@@ -151,7 +178,7 @@ final class PlayerTracker {
         // a search that is still running belongs to the old place, but what it finds there is right
         retries = MAX_RETRIES;
         retryIn = 0;
-        searchMissing = areaMissing = true;
+        searchMissing = areaMissing = caveMissing = true;
         valuesMissing = false;
     }
 
@@ -164,13 +191,17 @@ final class PlayerTracker {
 
     /** Sends the whole state of the current dimension again. */
     void sendAll() {
-        areaActive = isAreaActive();
-        outbox.sendAll(dimension(), areaActive);
+        levelsActive = isLevelsActive();
+        outbox.sendAll(dimension(), levelsActive && hasSurface(), levelsActive);
+    }
+
+    private boolean isLevelsActive() {
+        return levels != null && Services.SETTINGS.areaLevels();
     }
 
     /** A dimension with a ceiling has no surface to speak of: its "surface" is the roof of the Nether. */
-    private boolean isAreaActive() {
-        return levels != null && Services.SETTINGS.areaLevels() && !level.dimensionType().hasCeiling();
+    private boolean hasSurface() {
+        return !level.dimensionType().hasCeiling();
     }
 
     private DimensionData dimension() {
@@ -187,6 +218,7 @@ final class PlayerTracker {
         search = null;
         foundQueue.clear();
         areaQueue.clear();
+        caveQueue.clear();
         lastList = List.of();
         sendAll();
         outbox.flush(player, level, dimension());
@@ -195,17 +227,20 @@ final class PlayerTracker {
     // ---- jobs
 
     boolean hasWork() {
-        return search != null || !foundQueue.isEmpty() || areaScan || !areaQueue.isEmpty();
+        return search != null || !foundQueue.isEmpty() || areaScan || !areaQueue.isEmpty() || caveScan || !caveQueue.isEmpty();
     }
 
     /** Runs at least one job, and more until the time is up. */
     void work(long budgetNanos) {
         long start = System.nanoTime();
         do {
-            if (search != null) searchStep();
+            // only notes the chunks: a falling player leaves a layer again before the other jobs are done
+            if (caveScan) scanCaves();
+            else if (search != null) searchStep();
             else if (!foundQueue.isEmpty()) queryValues(foundQueue.poll());
             else if (areaScan) scanArea();
             else if (!areaQueue.isEmpty()) queryArea(areaQueue.removeFirstLong());
+            else if (!caveQueue.isEmpty()) queryCave();
             else return;
         } while (System.nanoTime() - start < budgetNanos);
     }
@@ -247,30 +282,64 @@ final class PlayerTracker {
         areaScan = false;
         areaMissing = false;
         scannedRadius = Services.SETTINGS.areaRadius();
-        if (!areaActive || !levels.isWorking()) return;
-        int radius = Math.min(scannedRadius, Math.min(player.requestedViewDistance(), level.getServer().getPlayerList().getViewDistance()));
+        if (!levelsActive || !hasSurface() || !levels.isWorking()) return;
+        areaMissing = !scan(scannedRadius, session.chunks, areaQueue::add);
+    }
+
+    private void scanCaves() {
+        caveScan = false;
+        caveMissing = false;
+        scannedCaveRadius = Services.SETTINGS.caveRadius();
+        if (!levelsActive || !levels.isWorking()) return;
+        for (int layer : layers) caveMissing |= !scan(scannedCaveRadius, asked(layer), chunk -> caveQueue.add(new CaveChunk(chunk, layer)));
+    }
+
+    /** The chunks of a layer that were already asked. */
+    private LongSet asked(int layer) {
+        return session.layers.computeIfAbsent(layer, k -> new LongOpenHashSet());
+    }
+
+    /** Finds the loaded chunks around the player that were not asked yet. @return false if some are not loaded */
+    private boolean scan(int maxRadius, LongSet asked, LongConsumer found) {
+        boolean complete = true;
+        int radius = Math.min(maxRadius, Math.min(player.requestedViewDistance(), level.getServer().getPlayerList().getViewDistance()));
         int centerX = ChunkPos.getX(lastChunk), centerZ = ChunkPos.getZ(lastChunk);
         for (int x = centerX - radius; x <= centerX + radius; x++) {
             for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                 long chunk = ChunkPos.asLong(x, z);
-                if (session.chunks.contains(chunk)) continue;
-                if (LoadedChunks.full(level, x, z) == null) areaMissing = true;
-                else areaQueue.add(chunk);
+                if (asked.contains(chunk)) continue;
+                if (LoadedChunks.full(level, x, z) == null) complete = false;
+                else found.accept(chunk);
             }
         }
+        return complete;
     }
 
     private void queryArea(long pos) {
         int x = ChunkPos.getX(pos), z = ChunkPos.getZ(pos);
         LevelChunk chunk = LoadedChunks.full(level, x, z);
-        if (chunk == null || !areaActive) return;
+        if (chunk == null || !levelsActive) return;
         int value = AreaLevel.query(level, chunk, levels);
         session.chunks.add(pos);
-        if (value == MobLevel.UNKNOWN) return;
-        long region = RegionLevels.regionOf(x, z);
-        int index = RegionLevels.indexOf(x, z);
-        if (!dimension().regions.computeIfAbsent(region, k -> new RegionLevels()).set(index, value)) return;
+        if (value != MobLevel.UNKNOWN && store(dimension().regions, x, z, value)) outbox.areaChanged(RegionLevels.regionOf(x, z), RegionLevels.indexOf(x, z));
+    }
+
+    private void queryCave() {
+        Iterator<CaveChunk> it = caveQueue.iterator();
+        CaveChunk next = it.next();
+        it.remove();
+        int x = ChunkPos.getX(next.pos), z = ChunkPos.getZ(next.pos);
+        LevelChunk chunk = LoadedChunks.full(level, x, z);
+        if (chunk == null || !levelsActive) return;
+        int value = AreaLevel.query(level, chunk, levels, next.layer);
+        asked(next.layer).add(next.pos);
+        if (value != MobLevel.UNKNOWN && store(dimension().layer(next.layer), x, z, value)) outbox.layerChanged(next.layer, RegionLevels.regionOf(x, z), RegionLevels.indexOf(x, z));
+    }
+
+    /** @return true if this changed something */
+    private boolean store(Long2ObjectMap<RegionLevels> regions, int x, int z, int value) {
+        if (!regions.computeIfAbsent(RegionLevels.regionOf(x, z), k -> new RegionLevels()).set(RegionLevels.indexOf(x, z), value)) return false;
         data.dirty = true;
-        outbox.areaChanged(region, index);
+        return true;
     }
 }
