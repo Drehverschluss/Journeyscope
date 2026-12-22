@@ -8,8 +8,8 @@ import net.minecraft.network.chat.Component;
 public enum StructureKind {
     DUNGEONS, MINESHAFTS, TRIAL_CHAMBERS, MONUMENTS, OUTPOSTS, MANSIONS, VILLAGES, RUINS, SHIPS, OTHER;
 
-    /** The first kind with a matching word wins, see {@link StructureKinds}. OTHER is what is left. */
-    static final List<StructureKind> MATCH_ORDER = List.of(MINESHAFTS, TRIAL_CHAMBERS, SHIPS, OUTPOSTS, MANSIONS, MONUMENTS, RUINS, DUNGEONS, VILLAGES);
+    /** The first kind with a matching word wins, see {@link StructureKinds}. */
+    static final List<StructureKind> MATCH_ORDER = List.of(MINESHAFTS, TRIAL_CHAMBERS, SHIPS, OUTPOSTS, MANSIONS, MONUMENTS, RUINS, DUNGEONS, VILLAGES, OTHER);
 
     /** Name in the rules file and in the saved map state. */
     public final String id = name().toLowerCase(Locale.ROOT);

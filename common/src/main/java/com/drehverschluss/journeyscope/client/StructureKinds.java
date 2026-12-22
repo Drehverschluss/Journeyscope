@@ -2,6 +2,7 @@ package com.drehverschluss.journeyscope.client;
 
 import com.drehverschluss.journeyscope.Constants;
 import com.drehverschluss.journeyscope.data.StructureEntry;
+import com.drehverschluss.journeyscope.data.Zone;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -10,6 +11,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -27,11 +29,14 @@ public final class StructureKinds implements ResourceManagerReloadListener {
     /** Drawn if an icon does not exist, for example after an update of JourneyMap. */
     public static final ResourceLocation FALLBACK_ICON = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/map/fallback.png");
 
+    /** Last part of the name of Dungeon Difficulty's zone for villages. */
+    private static final String SETTLEMENT = "settlement";
+
     private static final Map<StructureKind, Set<String>> WORDS = new EnumMap<>(StructureKind.class);
     private static final Map<StructureKind, ResourceLocation> ICONS = new EnumMap<>(StructureKind.class);
     private static final Map<ResourceLocation, StructureKind> SINGLE = new HashMap<>();
-    /** Results of the word search, OTHER included. */
-    private static final Map<ResourceLocation, StructureKind> CACHE = new HashMap<>();
+    /** Results of the word search, empty if no word matches. */
+    private static final Map<ResourceLocation, Optional<StructureKind>> CACHE = new HashMap<>();
     private static int generation;
 
     /** Changes whenever the resources were loaded again. */
@@ -39,29 +44,31 @@ public final class StructureKinds implements ResourceManagerReloadListener {
         return generation;
     }
 
-    /** Structures without a matching word count as dungeons if Dungeon Difficulty gives them a level. */
+    /** By the id. If that says nothing, the zone of Dungeon Difficulty decides: a settlement, or a dungeon if it has a level. */
     public static StructureKind of(StructureEntry entry) {
-        StructureKind kind = of(entry.key().id());
-        return kind == StructureKind.OTHER && !SINGLE.containsKey(entry.key().id()) && StructureText.tier(entry) > 0 ? StructureKind.DUNGEONS : kind;
+        ResourceLocation id = entry.key().id();
+        StructureKind single = SINGLE.get(id);
+        if (single != null) return single;
+        return CACHE.computeIfAbsent(id, StructureKinds::byWords).orElseGet(() -> byZone(entry.zone()));
     }
 
-    /** By the id alone. */
-    public static StructureKind of(ResourceLocation id) {
-        StructureKind single = SINGLE.get(id);
-        return single != null ? single : CACHE.computeIfAbsent(id, StructureKinds::byWords);
+    private static StructureKind byZone(Zone zone) {
+        if (!zone.isPresent()) return StructureKind.OTHER;
+        if (zone.key().substring(zone.key().lastIndexOf('.') + 1).equals(SETTLEMENT)) return StructureKind.VILLAGES;
+        return zone.level() > 0 ? StructureKind.DUNGEONS : StructureKind.OTHER;
     }
 
     public static ResourceLocation icon(StructureKind kind) {
         return ICONS.getOrDefault(kind, FALLBACK_ICON);
     }
 
-    private static StructureKind byWords(ResourceLocation id) {
+    private static Optional<StructureKind> byWords(ResourceLocation id) {
         String[] words = id.getPath().split("[_/.\\-]+");
         for (StructureKind kind : StructureKind.MATCH_ORDER) {
             Set<String> known = WORDS.getOrDefault(kind, Set.of());
-            for (String word : words) if (known.contains(word)) return kind;
+            for (String word : words) if (known.contains(word)) return Optional.of(kind);
         }
-        return StructureKind.OTHER;
+        return Optional.empty();
     }
 
     @Override
