@@ -51,7 +51,7 @@ repositories {
         }
         filter { includeGroup('info.journeymap') }
     }
-    // Other mods (JourneyMap for the dev client): never shipped
+    // Other mods (JourneyMap for the dev client, Dungeon Difficulty for compiling): never shipped
     exclusiveContent {
         forRepository {
             maven {
@@ -60,6 +60,16 @@ repositories {
             }
         }
         filter { includeGroup('maven.modrinth') }
+    }
+    // Dynamic Difficulty (compile only, never shipped)
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Muon'
+                url = 'https://maven.muon.rip/releases/'
+            }
+        }
+        filter { includeGroup('dev.muon.dynamic_difficulty') }
     }
 }
 

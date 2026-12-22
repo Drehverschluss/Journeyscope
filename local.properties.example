@@ -1,0 +1,5 @@
+# Copy to local.properties (not committed) and set the folder of your pack mirror (with client/ and server/ inside).
+# Then ./gradlew :neoforge:runPackClient and :neoforge:runPackServer start the whole modpack with this mod from the sources.
+#packMirror=C:/path/to/Pack-Spiegel
+# NeoForge version for the pack runs (the pack may need a newer one than neo_version in gradle.properties)
+#packNeoVersion=21.1.268
