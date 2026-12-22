@@ -13,4 +13,9 @@ public class NeoForgeServerSettings implements IServerSettings {
     public boolean areaLevels() {
         return ServerConfig.AREA_LEVELS.get();
     }
+
+    @Override
+    public int areaRadius() {
+        return ServerConfig.AREA_RADIUS.get();
+    }
 }

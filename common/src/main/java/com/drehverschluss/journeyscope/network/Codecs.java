@@ -8,6 +8,7 @@ import com.drehverschluss.journeyscope.data.StructureKey;
 import com.drehverschluss.journeyscope.data.Zone;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.VarInt;
@@ -55,7 +56,8 @@ final class Codecs {
         ZONE.encode(buffer, entry.zone());
         VarInt.write(buffer, entry.topLevel() - MobLevel.UNKNOWN);
         VarInt.write(buffer, entry.bottomLevel() - MobLevel.UNKNOWN);
-        buffer.writeByte((entry.complete() ? 1 : 0) | (entry.done() ? 2 : 0));
+        buffer.writeByte((entry.complete() ? 1 : 0) | (entry.done() ? 2 : 0) | (entry.terrainY().isPresent() ? 4 : 0));
+        entry.terrainY().ifPresent(buffer::writeShort);
     }, buffer -> {
         StructureKey key = KEY.decode(buffer);
         BlockPos pos = BlockPos.of(buffer.readLong());
@@ -63,7 +65,8 @@ final class Codecs {
         Zone zone = ZONE.decode(buffer);
         int top = readLevel(buffer), bottom = readLevel(buffer);
         byte flags = buffer.readByte();
-        return new StructureEntry(key, pos, minY, maxY, zone, top, bottom, (flags & 1) != 0, (flags & 2) != 0);
+        OptionalInt terrain = (flags & 4) != 0 ? OptionalInt.of(buffer.readShort()) : OptionalInt.empty();
+        return new StructureEntry(key, pos, minY, maxY, zone, top, bottom, terrain, (flags & 1) != 0, (flags & 2) != 0);
     });
 
     private Codecs() {}

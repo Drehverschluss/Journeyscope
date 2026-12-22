@@ -35,19 +35,22 @@ import org.jetbrains.annotations.Nullable;
  * order search, values of the found structures, level of the area.
  */
 final class PlayerTracker {
-    /** Blocks of movement in any direction, also up and down, after which a new search starts. */
-    private static final int SEARCH_DISTANCE = 8;
+    /** Blocks of movement in any direction, also up and down, after which a new search starts. Less for a small discovery range. */
+    private static final int MAX_SEARCH_DISTANCE = 8;
     /** A movement of more blocks than this in one tick is a teleport. */
     private static final int TELEPORT_DISTANCE = 16;
     /** After joining, respawning and teleporting, the search is repeated until the chunks around are loaded. */
     private static final int RETRY_PAUSE = 20;
     private static final int MAX_RETRIES = 60;
-    private static final int AREA_RADIUS = 8;
+    /** Ticks before a structure with missing values is asked again. Shorter than the pause between two retries. */
+    private static final int VALUES_PAUSE = 10;
 
     /** Already asked since the player has joined; everything else is asked again when the player gets near. */
     private static final class Session {
         final Set<StructureKey> structures = new HashSet<>();
         final LongSet chunks = new LongOpenHashSet();
+        /** Structures with missing values, and the server tick from which on they may be asked again. */
+        final Map<StructureKey, Integer> incomplete = new HashMap<>();
     }
 
     private record Found(StructureKey key, StructureStart start) {}
@@ -78,9 +81,13 @@ final class PlayerTracker {
     private StructureSearch search;
     private boolean areaScan;
     private boolean searchMissing;
+    private boolean valuesMissing;
     private boolean areaMissing;
     private int retries;
     private int retryIn;
+    /** Settings of the last search and the last look at the area: a change in the config takes effect without moving. */
+    private int searchedRange;
+    private int scannedRadius;
 
     PlayerTracker(ServerPlayer player, PlayerData data, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
         this.data = data;
@@ -98,7 +105,11 @@ final class PlayerTracker {
         if (current.serverLevel() != level) enter(current.serverLevel());
         else if (respawned || pos.distSqr(lastPos) > TELEPORT_DISTANCE * TELEPORT_DISTANCE) relocated();
         lastPos = pos;
-        if (areaActive != isAreaActive()) sendAll();
+        if (areaActive != isAreaActive()) {
+            sendAll();
+            areaScan = true;
+        }
+        if (scannedRadius != Services.SETTINGS.areaRadius()) areaScan = true;
 
         long chunk = ChunkPos.asLong(pos);
         if (chunk != lastChunk) {
@@ -107,7 +118,7 @@ final class PlayerTracker {
         }
         if (search == null) {
             if (retries > 0 && --retryIn <= 0) {
-                if (searchMissing || areaMissing) {
+                if (searchMissing || valuesMissing || areaMissing) {
                     retries--;
                     retryIn = RETRY_PAUSE;
                     startSearch(pos);
@@ -116,7 +127,9 @@ final class PlayerTracker {
                     retries = 0;
                 }
             }
-            if (search == null && pos.distSqr(lastSearch) >= SEARCH_DISTANCE * SEARCH_DISTANCE) startSearch(pos);
+            int range = Services.SETTINGS.discoveryRange();
+            int distance = Math.clamp(range / 8, 1, MAX_SEARCH_DISTANCE);
+            if (search == null && (range != searchedRange || pos.distSqr(lastSearch) >= distance * distance)) startSearch(pos);
         }
         outbox.flush(player, level, dimension());
     }
@@ -139,11 +152,14 @@ final class PlayerTracker {
         retries = MAX_RETRIES;
         retryIn = 0;
         searchMissing = areaMissing = true;
+        valuesMissing = false;
     }
 
     private void startSearch(BlockPos pos) {
         lastSearch = pos;
-        search = new StructureSearch(level, pos, Services.SETTINGS.discoveryRange());
+        valuesMissing = false;
+        searchedRange = Services.SETTINGS.discoveryRange();
+        search = new StructureSearch(level, pos, searchedRange);
     }
 
     /** Sends the whole state of the current dimension again. */
@@ -195,16 +211,30 @@ final class PlayerTracker {
     }
 
     private void searchStep() {
-        boolean finished = search.step(session.structures::contains, (key, start) -> foundQueue.add(new Found(key, start)));
+        boolean finished = search.step(this::needsNoLook, (key, start) -> foundQueue.add(new Found(key, start)));
         if (!finished) return;
         searchMissing = search.missingChunks();
         search = null;
     }
 
+    private boolean needsNoLook(StructureKey key) {
+        if (session.structures.contains(key)) return true;
+        boolean pause = session.incomplete.getOrDefault(key, 0) > level.getServer().getTickCount();
+        if (pause) valuesMissing = true;
+        return pause;
+    }
+
     private void queryValues(Found found) {
+        if (needsNoLook(found.key)) return; // a second search has found it before its turn came
         StructureValues values = StructureValues.query(level, found.start, zones, levels);
-        // otherwise the next search nearby asks again
-        if (!values.chunksMissing()) session.structures.add(found.key);
+        if (values.chunksMissing()) {
+            // the next search nearby asks again
+            valuesMissing = true;
+            session.incomplete.put(found.key, level.getServer().getTickCount() + VALUES_PAUSE);
+        } else {
+            session.structures.add(found.key);
+            session.incomplete.remove(found.key);
+        }
         DimensionData dimension = dimension();
         StructureEntry old = dimension.structures.get(found.key), entry = values.toEntry(found.key, old);
         if (entry.equals(old)) return;
@@ -216,8 +246,9 @@ final class PlayerTracker {
     private void scanArea() {
         areaScan = false;
         areaMissing = false;
+        scannedRadius = Services.SETTINGS.areaRadius();
         if (!areaActive || !levels.isWorking()) return;
-        int radius = Math.min(AREA_RADIUS, Math.min(player.requestedViewDistance(), level.getServer().getPlayerList().getViewDistance()));
+        int radius = Math.min(scannedRadius, Math.min(player.requestedViewDistance(), level.getServer().getPlayerList().getViewDistance()));
         int centerX = ChunkPos.getX(lastChunk), centerZ = ChunkPos.getZ(lastChunk);
         for (int x = centerX - radius; x <= centerX + radius; x++) {
             for (int z = centerZ - radius; z <= centerZ + radius; z++) {

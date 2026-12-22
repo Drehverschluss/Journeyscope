@@ -72,8 +72,9 @@ public final class JourneyscopeCommands {
             case NONE -> text("zone.none", "no zone");
             case PRESENT -> Component.translatableWithFallback(entry.zone().key(), entry.zone().key()).append(" " + entry.zone().level());
         };
-        MutableComponent line = text("list.line", "%s. %s, %s blocks away, %s, level %s to %s, Y %s to %s", number, entry.key().id().toString(),
-            Math.round(Math.sqrt(entry.pos().distSqr(from))), zone, level(Math.min(entry.bottomLevel(), entry.topLevel())), level(Math.max(entry.bottomLevel(), entry.topLevel())), entry.minY(), entry.maxY());
+        MutableComponent line = text("list.line", "%s. %s, %s blocks away, %s, level %s to %s, Y %s to %s, ground at Y %s", number, entry.key().id().toString(),
+            Math.round(Math.sqrt(entry.pos().distSqr(from))), zone, level(Math.min(entry.bottomLevel(), entry.topLevel())), level(Math.max(entry.bottomLevel(), entry.topLevel())), entry.minY(), entry.maxY(),
+            entry.terrainY().isPresent() ? Integer.toString(entry.terrainY().getAsInt()) : "?");
         return entry.done() ? line.append(" ").append(text("list.done", "[done]")) : line;
     }
 

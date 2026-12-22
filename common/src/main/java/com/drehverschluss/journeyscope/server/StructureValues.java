@@ -7,8 +7,10 @@ import com.drehverschluss.journeyscope.data.Zone;
 import com.drehverschluss.journeyscope.difficulty.LevelSource;
 import com.drehverschluss.journeyscope.difficulty.ZoneSource;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -22,11 +24,21 @@ import org.jetbrains.annotations.Nullable;
  * Height, zone and mob levels of one structure, as far as the loaded chunks allow.
  *
  * @param heightKnown   false if a chunk was missing, so the upper height is only an estimate
+ * @param terrainY      see {@link StructureEntry#terrainY}
  * @param chunksMissing a value is missing because of a chunk, asking again later helps
  */
-record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zone zone, int topLevel, int bottomLevel, boolean chunksMissing) {
+record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zone zone, int topLevel, int bottomLevel, OptionalInt terrainY,
+                       boolean chunksMissing) {
+    /** Distance of the spots for the terrain height from the box around all pieces. */
+    private static final int TERRAIN_DISTANCE = 4;
+    /** So many of the 8 spots have to be in loaded chunks. */
+    private static final int MIN_TERRAIN_SPOTS = 5;
+
     /** Highest block found in the columns of a piece, and whether every column was there. */
-    private record Surface(int y, boolean allLoaded) {}
+    record Surface(int y, boolean allLoaded) {}
+
+    /** Height of the terrain, and whether it is unknown because of missing chunks. */
+    private record Terrain(OptionalInt y, boolean chunksMissing) {}
 
     static StructureValues query(ServerLevel level, StructureStart start, @Nullable ZoneSource zones, @Nullable LevelSource levels) {
         List<BoundingBox> boxes = new ArrayList<>();
@@ -51,7 +63,7 @@ record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zo
         boolean heightKnown = true;
         for (BoundingBox box : boxes) {
             if (top != null && box.maxY() <= maxY) break;
-            Surface surface = surface(level, box);
+            Surface surface = surface(level, box, box.maxY());
             if (surface.y < box.maxY() && !surface.allLoaded) heightKnown = false;
             int y = Math.min(box.maxY(), surface.y);
             if (y < box.minY() || top != null && y <= maxY) continue;
@@ -69,31 +81,64 @@ record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zo
         Zone zone = zones == null ? Zone.NONE : bottomReady ? zones.zoneAt(level, bottomPos) : Zone.UNKNOWN;
         int topLevel = levels == null ? MobLevel.NONE : topReady ? levels.levelAt(level, topPos) : MobLevel.UNKNOWN;
         int bottomLevel = levels == null ? MobLevel.NONE : bottomReady ? levels.levelAt(level, bottomPos) : MobLevel.UNKNOWN;
-        boolean chunksMissing = !heightKnown || !bottomReady && (zones != null || levels != null) || !topReady && levels != null;
+        Terrain terrain = terrain(level, minX, minZ, maxX, maxZ);
+        boolean chunksMissing = !heightKnown || terrain.chunksMissing || !bottomReady && (zones != null || levels != null) || !topReady && levels != null;
         BlockPos pos = new BlockPos(middle(minX, maxX), middle(bottom.minY(), maxY), middle(minZ, maxZ));
-        return new StructureValues(pos, bottom.minY(), maxY, heightKnown, zone, topLevel, bottomLevel, chunksMissing);
+        return new StructureValues(pos, bottom.minY(), maxY, heightKnown, zone, topLevel, bottomLevel, terrain.y, chunksMissing);
     }
 
     /** The new entry. What is not known now keeps its old value, and so does the check mark. */
     StructureEntry toEntry(StructureKey key, @Nullable StructureEntry old) {
         if (old == null) {
             boolean complete = heightKnown && zone.isKnown() && MobLevel.isKnown(topLevel) && MobLevel.isKnown(bottomLevel);
-            return new StructureEntry(key, pos, minY, maxY, zone, topLevel, bottomLevel, complete, false);
+            return new StructureEntry(key, pos, minY, maxY, zone, topLevel, bottomLevel, terrainY, complete, false);
         }
         boolean keepHeight = !heightKnown && old.complete();
         Zone newZone = zone.isKnown() ? zone : old.zone();
         int newTop = MobLevel.isKnown(topLevel) ? topLevel : old.topLevel(), newBottom = MobLevel.isKnown(bottomLevel) ? bottomLevel : old.bottomLevel();
         boolean complete = (heightKnown || keepHeight) && newZone.isKnown() && MobLevel.isKnown(newTop) && MobLevel.isKnown(newBottom);
         return new StructureEntry(key, keepHeight ? old.pos() : pos, keepHeight ? old.minY() : minY, keepHeight ? old.maxY() : maxY,
-            newZone, newTop, newBottom, complete, old.done());
+            newZone, newTop, newBottom, terrainY.isPresent() ? terrainY : old.terrainY(), complete, old.done());
     }
 
     private static int middle(int min, int max) {
         return Math.floorDiv(min + max, 2);
     }
 
-    /** Looks at every column of the box (of very wide boxes at every second one or fewer), until one reaches its upper edge. */
-    private static Surface surface(ServerLevel level, BoundingBox box) {
+    /**
+     * The median at 8 spots just outside of the box around all pieces. Inside it, a tower or a structure in the sky would be
+     * measured itself. A dimension with a ceiling has no surface.
+     */
+    private static Terrain terrain(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+        if (level.dimensionType().hasCeiling()) return new Terrain(OptionalInt.empty(), false);
+        int[] xs = {minX - TERRAIN_DISTANCE, middle(minX, maxX), maxX + TERRAIN_DISTANCE};
+        int[] zs = {minZ - TERRAIN_DISTANCE, middle(minZ, maxZ), maxZ + TERRAIN_DISTANCE};
+        int[] heights = new int[8];
+        int loaded = 0, count = 0;
+        for (int i = 0; i < 9; i++) {
+            if (i == 4) continue; // the middle
+            int x = xs[i / 3], z = zs[i % 3];
+            LevelChunk chunk = LoadedChunks.full(level, x >> 4, z >> 4);
+            if (chunk == null) continue;
+            loaded++;
+            int y = ground(chunk, x, z);
+            // below the world: there is only void
+            if (y >= level.getMinBuildHeight()) heights[count++] = y;
+        }
+        if (loaded < MIN_TERRAIN_SPOTS) return new Terrain(OptionalInt.empty(), true);
+        if (count == 0) return new Terrain(OptionalInt.empty(), false);
+        Arrays.sort(heights, 0, count);
+        return new Terrain(OptionalInt.of(middle(heights[(count - 1) / 2], heights[count / 2])), false);
+    }
+
+    /** The highest block without water and leaves. */
+    static int ground(LevelChunk chunk, int x, int z) {
+        // the first one ignores water but not leaves, the second one the other way round
+        return Math.min(chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+    }
+
+    /** Looks at every column of the box (of very wide boxes at every second one or fewer), until one reaches the given height. */
+    static Surface surface(ServerLevel level, BoundingBox box, int enough) {
         int step = 1 + Math.max(box.getXSpan(), box.getZSpan()) / 64;
         int highest = Integer.MIN_VALUE;
         boolean allLoaded = true;
@@ -108,7 +153,7 @@ record StructureValues(BlockPos pos, int minY, int maxY, boolean heightKnown, Zo
                 for (int x = Math.max(box.minX(), chunkX * 16); x <= toX; x += step) {
                     for (int z = Math.max(box.minZ(), chunkZ * 16); z <= toZ; z += step) {
                         highest = Math.max(highest, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
-                        if (highest >= box.maxY()) return new Surface(highest, true);
+                        if (highest >= enough) return new Surface(highest, true);
                     }
                 }
             }

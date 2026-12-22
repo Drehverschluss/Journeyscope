@@ -24,11 +24,13 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 /** One search for structures around a position, in loaded chunks only. Runs in several steps to spread the work over ticks. */
 final class StructureSearch {
     private static final int CHUNKS_PER_STEP = 27;
+    /** The largest height of a structure template. Higher pieces are mostly empty, like the shafts of some mineshafts up to the world height. */
+    private static final int MAX_TEMPLATE_HEIGHT = 48;
 
     private final ServerLevel level;
     private final Registry<Structure> registry;
     private final BlockPos center;
-    private final long rangeSquared;
+    private final int range;
     private final int radius;
     private final int side;
     private final Set<StructureKey> seen = new HashSet<>();
@@ -39,7 +41,7 @@ final class StructureSearch {
         this.level = level;
         this.registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         this.center = center;
-        this.rangeSquared = (long) range * range;
+        this.range = range;
         this.radius = (range + 15) >> 4;
         this.side = radius * 2 + 1;
     }
@@ -86,15 +88,32 @@ final class StructureSearch {
         }
     }
 
-    /** Measured to the pieces: the box of the whole structure can be larger (an ancient city has 12 blocks of air around it). */
+    /**
+     * Measured to the pieces: the box of the whole structure can be larger (an ancient city has 12 blocks of air around it).
+     * With range 0 the position has to be inside a piece, and not in the air above its blocks.
+     */
     private boolean isInRange(StructureStart start) {
         for (StructurePiece piece : start.getPieces()) {
             BoundingBox box = piece.getBoundingBox();
             long dx = Math.max(0, Math.max(box.minX() - center.getX(), center.getX() - box.maxX()));
             long dy = Math.max(0, Math.max(box.minY() - center.getY(), center.getY() - box.maxY()));
             long dz = Math.max(0, Math.max(box.minZ() - center.getZ(), center.getZ() - box.maxZ()));
-            if (dx * dx + dy * dy + dz * dz <= rangeSquared) return true;
+            if (dx * dx + dy * dy + dz * dz <= (long) range * range && (range > 0 || !isAboveBlocks(box))) return true;
         }
         return false;
+    }
+
+    private boolean isAboveBlocks(BoundingBox box) {
+        if (box.getYSpan() > MAX_TEMPLATE_HEIGHT) {
+            // such a piece can be wide, and somewhere in it the terrain is always higher: only the player's own column counts
+            LevelChunk chunk = LoadedChunks.full(level, center.getX() >> 4, center.getZ() >> 4);
+            if (chunk == null) missingChunks = true;
+            return chunk == null || StructureValues.ground(chunk, center.getX(), center.getZ()) < center.getY();
+        }
+        StructureValues.Surface surface = StructureValues.surface(level, box, center.getY());
+        if (surface.y() >= center.getY()) return false;
+        // perhaps there is something higher in the missing chunk
+        if (!surface.allLoaded()) missingChunks = true;
+        return true;
     }
 }

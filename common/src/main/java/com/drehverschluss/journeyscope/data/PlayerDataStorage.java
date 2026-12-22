@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
@@ -136,6 +137,8 @@ public final class PlayerDataStorage {
         // missing = not known yet, -1 = there are no mob levels
         if (MobLevel.isKnown(entry.topLevel())) tag.putInt("top_level", entry.topLevel());
         if (MobLevel.isKnown(entry.bottomLevel())) tag.putInt("bottom_level", entry.bottomLevel());
+        // missing = not known
+        entry.terrainY().ifPresent(y -> tag.putInt("terrain_y", y));
         tag.putBoolean("complete", entry.complete());
         tag.putBoolean("done", entry.done());
         return tag;
@@ -166,7 +169,7 @@ public final class PlayerDataStorage {
         Zone zone = !tag.contains("zone") ? Zone.UNKNOWN : key.isEmpty() ? Zone.NONE : Zone.of(key, tag.getInt("zone_level"));
         return new StructureEntry(new StructureKey(ResourceLocation.parse(tag.getString("id")), tag.getLong("start")), BlockPos.of(tag.getLong("pos")),
             tag.getInt("min_y"), tag.getInt("max_y"), zone, readLevel(tag, "top_level"), readLevel(tag, "bottom_level"),
-            tag.getBoolean("complete"), tag.getBoolean("done"));
+            tag.contains("terrain_y") ? OptionalInt.of(tag.getInt("terrain_y")) : OptionalInt.empty(), tag.getBoolean("complete"), tag.getBoolean("done"));
     }
 
     private static int readLevel(CompoundTag tag, String name) {
