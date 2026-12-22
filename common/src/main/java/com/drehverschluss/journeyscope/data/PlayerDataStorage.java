@@ -94,7 +94,7 @@ public final class PlayerDataStorage {
         } catch (Exception e) {
             // the next save tries again
             data.dirty = true;
-            Constants.LOG.error("Could not save the discoveries to {}", file, e);
+            Constants.LOG.error("Could not save the discoveries to {}, trying again with the next save", file, e);
         }
     }
 

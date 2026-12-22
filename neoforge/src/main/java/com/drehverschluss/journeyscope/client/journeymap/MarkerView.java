@@ -1,6 +1,5 @@
 package com.drehverschluss.journeyscope.client.journeymap;
 
-import com.drehverschluss.journeyscope.Constants;
 import com.drehverschluss.journeyscope.client.StructureText;
 import com.drehverschluss.journeyscope.data.StructureEntry;
 import com.drehverschluss.journeyscope.data.StructureKey;
@@ -64,10 +63,6 @@ final class MarkerView {
         shown.values().forEach(action);
     }
 
-    int size() {
-        return shown.size();
-    }
-
     /** Forgets everything, after the overlays have been removed from JourneyMap. */
     void clear() {
         shown.clear();
@@ -109,7 +104,7 @@ final class MarkerView {
                 } else marker.set(entry);
                 api.show(marker.overlay);
             } catch (Exception e) {
-                Constants.LOG.error("JourneyMap did not accept the marker for {}: {}", entry.key().id(), e.toString());
+                JourneyscopePlugin.warnOnce("marker", "JourneyMap did not accept the marker for {}, it is missing on the map: {}", entry.key().id(), e.toString());
             }
         }
         return true;

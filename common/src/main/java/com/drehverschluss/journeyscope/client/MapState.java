@@ -64,7 +64,7 @@ public final class MapState {
             Files.createDirectories(file().getParent());
             Files.writeString(file(), GSON.toJson(this));
         } catch (Exception e) {
-            Constants.LOG.warn("Cannot write {}: {}", file(), e.toString());
+            Constants.LOG.warn("Cannot write {}, the switches of the map are only kept until the game closes: {}", file(), e.toString());
         }
     }
 }

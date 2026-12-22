@@ -25,7 +25,6 @@ public final class JourneyscopeCommands {
     private static final int LIST_SIZE = 10;
     private static final SimpleCommandExceptionType NOT_INSTALLED = error("not_installed", "This player's client does not have Journeyscope.");
     private static final SimpleCommandExceptionType NO_LIST = error("no_list", "There is no such number. Run /journeyscope list first.");
-
     private static final SimpleCommandExceptionType STILL_REVEALING = error("still_revealing", "The last reveal for this player is still running.");
 
     private JourneyscopeCommands() {}

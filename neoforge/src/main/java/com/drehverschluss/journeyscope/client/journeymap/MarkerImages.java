@@ -46,10 +46,6 @@ final class MarkerImages {
         });
     }
 
-    int size() {
-        return images.size();
-    }
-
     private Image create(Style style) {
         try (NativeImage icon = load(StructureKinds.icon(style.kind))) {
             NativeImage image = draw(icon, style);
@@ -65,7 +61,7 @@ final class MarkerImages {
             try (InputStream in = Minecraft.getInstance().getResourceManager().open(file)) {
                 return NativeImage.read(in);
             } catch (IOException e) {
-                Constants.LOG.warn("Cannot read map icon {}: {}", file, e.toString());
+                JourneyscopePlugin.warnOnce("icon " + file, "Cannot read the map icon {}, using a simple one: {}", file, e.toString());
             }
         }
         NativeImage square = new NativeImage(SIZE, SIZE, true);

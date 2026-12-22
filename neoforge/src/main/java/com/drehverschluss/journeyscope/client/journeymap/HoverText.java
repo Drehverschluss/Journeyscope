@@ -23,7 +23,8 @@ final class HoverText {
 
     static void render(FullscreenRenderEvent event, MarkerLayer markers, FullscreenAreas areas, @Nullable ScreenRectangle legend) {
         MarkerLayer.Marker marker = markers.hovered();
-        if (marker == null) return;
+        // a marker can lie below a button
+        if (marker == null || event.getFullscreen().getScreen().getChildAt(event.getMouseX(), event.getMouseY()).isPresent()) return;
         double gui = Minecraft.getInstance().getWindow().getGuiScale();
         double x = centerX(event.getFullscreen(), marker.overlay.getPoint()) / gui, y = centerY(event.getFullscreen(), marker.overlay.getPoint()) / gui;
         double half = marker.overlay.getIcon().getDisplayHeight() / 2 / gui;
@@ -53,17 +54,23 @@ final class HoverText {
         return Minecraft.getInstance().getWindow().getScreenHeight() / 2.0 + (pos.getZ() + 0.5 - map.getCenterBlockZ(true)) * map.getUiState().blockSize;
     }
 
-    /** Above the marker if possible, else the first side where nothing gets covered, else where the least does. */
+    /**
+     * Above the marker if possible, else the first side where nothing gets covered. If there is none, the text also moves sideways, as
+     * long as it stays above or below the marker. The last choice is the place where the least gets covered.
+     */
     private static ScreenRectangle place(double x, double y, double gap, int w, int h, FullscreenAreas areas, @Nullable ScreenRectangle legend) {
         int above = (int) Math.floor(y - gap - h), below = (int) Math.ceil(y + gap), middle = (int) Math.round(y - h / 2.0);
         int center = (int) Math.round(x - w / 2.0), toLeft = (int) Math.round(x + gap - w), toRight = (int) Math.round(x - gap);
-        int[][] places = {{center, above}, {toLeft, above}, {toRight, above}, {center, below}, {toLeft, below}, {toRight, below},
-            {(int) Math.ceil(x + gap), middle}, {(int) Math.floor(x - gap - w), middle}};
+        List<int[]> places = new ArrayList<>(List.of(new int[] {center, above}, new int[] {toLeft, above}, new int[] {toRight, above}, new int[] {center, below},
+            new int[] {toLeft, below}, new int[] {toRight, below}, new int[] {(int) Math.ceil(x + gap), middle}, new int[] {(int) Math.floor(x - gap - w), middle}));
         List<ScreenRectangle> taken = new ArrayList<>(areas.taken);
         if (legend != null) taken.add(legend);
         // the marker itself: a place pushed back onto the screen could cover it
         int size = (int) Math.ceil(gap * 2) - 2;
         taken.add(new ScreenRectangle((int) Math.round(x - size / 2.0), (int) Math.round(y - size / 2.0), size, size));
+        for (int top : new int[] {above, below}) for (ScreenRectangle other : taken) {
+            for (int left : new int[] {other.right() + SCREEN_EDGE, other.left() - SCREEN_EDGE - w}) if (left >= toLeft && left <= toRight) places.add(new int[] {left, top});
+        }
         ScreenRectangle best = null;
         long least = Long.MAX_VALUE;
         for (int[] place : places) {

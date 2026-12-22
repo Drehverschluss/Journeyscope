@@ -78,11 +78,6 @@ public final class ClientStore {
         return Collections.unmodifiableCollection(STRUCTURES.values());
     }
 
-    @Nullable
-    public static StructureEntry structure(StructureKey key) {
-        return STRUCTURES.get(key);
-    }
-
     /** By region, see {@link RegionLevels#regionOf}. Chunks without a level are unknown. */
     public static Long2ObjectMap<RegionLevels> regions() {
         return Long2ObjectMaps.unmodifiable(REGIONS);

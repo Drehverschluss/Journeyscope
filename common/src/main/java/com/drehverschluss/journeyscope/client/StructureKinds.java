@@ -84,7 +84,7 @@ public final class StructureKinds implements ResourceManagerReloadListener {
             try (Reader reader = resource.openAsReader()) {
                 read(JsonParser.parseReader(reader).getAsJsonObject());
             } catch (Exception e) {
-                Constants.LOG.error("Cannot read {} from {}: {}", FILE, resource.sourcePackId(), e.toString());
+                Constants.LOG.error("Cannot read {} from {}, ignoring this file: {}", FILE, resource.sourcePackId(), e.toString());
             }
         }
         ICONS.values().removeIf(icon -> {

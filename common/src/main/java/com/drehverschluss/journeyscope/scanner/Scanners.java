@@ -15,9 +15,6 @@ public enum Scanners {
     DANGER_3("danger_scanner_3", Rarity.RARE, 0, 3),
     GRAND("grand_scanner", Rarity.EPIC, 4, 4);
 
-    /** The highest tier. */
-    public static final int TIERS = 4;
-
     private final ResourceLocation id;
     private final Rarity rarity;
     private final ScannerPower power;

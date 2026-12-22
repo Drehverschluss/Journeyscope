@@ -43,7 +43,7 @@ public final class LevelScales implements ResourceManagerReloadListener {
             try (Reader reader = resource.openAsReader()) {
                 read(JsonParser.parseReader(reader).getAsJsonObject());
             } catch (Exception e) {
-                Constants.LOG.error("Cannot read {} from {}: {}", FILE, resource.sourcePackId(), e.toString());
+                Constants.LOG.error("Cannot read {} from {}, ignoring this file: {}", FILE, resource.sourcePackId(), e.toString());
             }
         }
         generation++;
@@ -54,7 +54,7 @@ public final class LevelScales implements ResourceManagerReloadListener {
         for (Map.Entry<String, JsonElement> entry : GsonHelper.getAsJsonObject(file, "dimensions", new JsonObject()).entrySet()) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
             LevelScale scale = scale(entry.getKey(), entry.getValue(), null);
-            if (id == null) Constants.LOG.warn("{}: \"{}\" is not a dimension", FILE, entry.getKey());
+            if (id == null) Constants.LOG.warn("{}: ignoring \"{}\", it is not a dimension", FILE, entry.getKey());
             else if (scale != null) DIMENSIONS.put(id, scale);
         }
     }

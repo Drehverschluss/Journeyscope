@@ -42,16 +42,25 @@ public final class ScannerItem extends Item {
     }
 
     private static void addLevels(List<Component> lines, LevelReach reach) {
-        if (reach.surfaceRadius() >= 0) lines.add(text("levels", reach.surfaceRadius()).withStyle(ChatFormatting.RED));
+        if (reach.surfaceRadius() < 0 && reach.caveRadius() < 0) {
+            lines.add(text("levels.none").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        lines.add((switch (reach.surfaceRadius()) {
+            case -1 -> text("levels.caves");
+            case 0 -> text("levels.own");
+            default -> text("levels", reach.surfaceRadius());
+        }).withStyle(ChatFormatting.RED));
         lines.add(caves(reach).withStyle(ChatFormatting.GRAY));
     }
 
     private static MutableComponent caves(LevelReach reach) {
         if (reach.caveRadius() < 0) return text("caves.none");
+        MutableComponent caves = reach.caveRadius() == 0 ? text("caves.own") : text("caves", reach.caveRadius());
         return switch (reach.extraLayers()) {
-            case 0 -> text("caves", reach.caveRadius());
-            case 1 -> text("caves.layer", reach.caveRadius());
-            default -> text("caves.layers", reach.caveRadius(), reach.extraLayers());
+            case 0 -> caves;
+            case 1 -> caves.append(text("caves.layer"));
+            default -> caves.append(text("caves.layers", reach.extraLayers()));
         };
     }
 

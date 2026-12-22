@@ -2,7 +2,7 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
-        // A fabric module would add the Fabric Maven here (Loom, net.fabricmc), see Stormcaller.
+        // A fabric module would add the Fabric Maven here (Loom, net.fabricmc).
         exclusiveContent {
             forRepository {
                 maven {

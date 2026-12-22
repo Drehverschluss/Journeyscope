@@ -27,7 +27,8 @@ import net.neoforged.neoforge.common.NeoForge;
 /** Entry point for JourneyMap, which finds this class by its annotation. Connects its events with markers, mob levels, hover text and legend. */
 @JourneyMapPlugin(apiVersion = "2.0.0")
 public class JourneyscopePlugin implements IClientPlugin {
-    private static final Set<String> FAILED = new HashSet<>();
+    /** Parts with an error that is in the log already. */
+    private static final Set<String> REPORTED = new HashSet<>();
 
     private MarkerLayer markers;
     private LevelLayer levels;
@@ -81,8 +82,13 @@ public class JourneyscopePlugin implements IClientPlugin {
         try {
             action.accept(event);
         } catch (RuntimeException | LinkageError e) {
-            if (FAILED.add(what)) Constants.LOG.error("Map display failed ({})", what, e);
+            if (REPORTED.add(what)) Constants.LOG.error("A part of the map display failed ({}) and may be missing. The game goes on, further errors of this part are not reported", what, e);
         }
+    }
+
+    /** For problems that would come again with every marker or picture. */
+    static void warnOnce(String what, String message, Object... values) {
+        if (REPORTED.add(what)) Constants.LOG.warn(message, values);
     }
 
     private void addButtons(FullscreenDisplayEvent.AddonButtonDisplayEvent event) {

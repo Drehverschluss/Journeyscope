@@ -326,7 +326,7 @@ final class LevelLayer implements ClientStore.Listener {
             try {
                 api.show(overlay);
             } catch (Exception e) {
-                Constants.LOG.error("JourneyMap did not accept the mob levels at {}, {}: {}", corner.getX(), corner.getZ(), e.toString());
+                JourneyscopePlugin.warnOnce("levels at", "JourneyMap did not accept the mob levels at {}, {}, they are missing on the map: {}", corner.getX(), corner.getZ(), e.toString());
             }
         }
     }
