@@ -1,0 +1,45 @@
+{
+    "kinds": {
+        "dungeons": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi37temple_full.png",
+            "words": ["dungeon", "tower", "towers", "temple", "pyramid", "castle", "citadel", "fortress", "stronghold", "city", "keep", "crypt", "catacomb", "catacombs", "lair", "arena", "spire", "shrine", "sanctum", "sanctuary", "monolith", "labyrinth", "cathedral", "church", "monastery", "prison", "vault", "bastion", "factory", "tomb", "nest", "depths", "coliseum", "palace", "acropolis"]
+        },
+        "mineshafts": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi40mineshaft.png",
+            "words": ["mineshaft", "mine", "mines", "mining"]
+        },
+        "trial_chambers": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi43trials.png",
+            "words": ["trial", "trials"]
+        },
+        "monuments": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi47monument_full.png",
+            "words": ["monument", "seadwellers"]
+        },
+        "outposts": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi42pillagers.png",
+            "words": ["outpost", "outposts", "camp", "campsite", "bandit", "pillager", "illager", "firewatch", "watchtower", "fort", "hideout"]
+        },
+        "mansions": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi45mansion_full.png",
+            "words": ["mansion", "manor"]
+        },
+        "villages": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi38village.png",
+            "words": ["village", "villages", "colony", "town", "house", "houses", "hut", "huts", "cabin", "igloo", "tavern", "inn", "inns", "farm", "lighthouse", "mill", "stall", "cottage", "lumberjack", "witch", "barn", "lodge", "shack", "yurt"]
+        },
+        "ruins": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi39ruin.png",
+            "words": ["ruin", "ruins", "ruined", "rubble", "grave", "graveyard", "abandoned", "remains", "fallen", "portal", "portals"]
+        },
+        "ships": {
+            "icon": "journeymap:textures/waypoint/icon/01_structures/jwi35ship_full.png",
+            "words": ["ship", "ships", "shipwreck", "wreck", "boat", "galleon", "airship", "frigate", "corsair"]
+        },
+        "other": {
+            "icon": "journeymap:textures/waypoint/icon/00_markers/jwi07diamond_full.png",
+            "words": []
+        }
+    },
+    "structures": {}
+}
