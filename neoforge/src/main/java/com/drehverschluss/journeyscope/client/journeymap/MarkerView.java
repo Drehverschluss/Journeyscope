@@ -36,6 +36,8 @@ final class MarkerView {
     private static final Step[] MINIMAP = {new Step(1, 2), new Step(0.5, 0)};
     /** No more than this, visible part and surroundings together. */
     private static final int MAX_FULLSCREEN = 800, MAX_MINIMAP = 100;
+    /** The same with {@link #farther}. Every marker costs time, so it cannot grow as fast as the visible part of the world. */
+    private static final int MAX_FARTHER = 3000;
 
     /** Not done first, then the higher tier. The rest only makes the choice always the same. */
     private static final Comparator<StructureEntry> IMPORTANCE = Comparator.comparing(StructureEntry::done).thenComparing(entry -> -StructureText.tier(entry))
@@ -48,6 +50,8 @@ final class MarkerView {
     @Nullable
     private AABB area;
     private double blockSize;
+    /** So many zoom steps further out than usual everything stays the way it is, see {@link Step}. */
+    private int farther;
 
     MarkerView(IClientAPI api, Context.UI ui) {
         this.api = api;
@@ -73,10 +77,11 @@ final class MarkerView {
      * Shows what belongs on this map now.
      *
      * @param map     the fullscreen map, null as long as it was not open
+     * @param farther so many zoom steps later than usual markers are left out, a setting
      * @param changed also if the visible part is still the same
      * @return true if something was done
      */
-    boolean update(Collection<StructureEntry> entries, float markerSize, @Nullable IFullscreen map, boolean changed, Function<StructureEntry, MarkerLayer.Marker> factory) {
+    boolean update(Collection<StructureEntry> entries, float markerSize, int farther, @Nullable IFullscreen map, boolean changed, Function<StructureEntry, MarkerLayer.Marker> factory) {
         UIState state = api.getUIState(ui);
         if (state == null || !state.active || state.blockBounds == null || state.blockSize <= 0) {
             if (changed) removeAll(); // chosen again when the map is back
@@ -84,6 +89,7 @@ final class MarkerView {
         }
         AABB visible = VisibleArea.of(ui, state, map);
         if (!changed && area != null && state.blockSize == blockSize && visible.minX >= area.minX && visible.maxX <= area.maxX && visible.minZ >= area.minZ && visible.maxZ <= area.maxZ) return false;
+        this.farther = farther;
         blockSize = state.blockSize;
         area = visible.inflate(visible.getXsize() / 2, 0, visible.getZsize() / 2);
 
@@ -117,7 +123,7 @@ final class MarkerView {
 
     /** -1 = every marker, 0 = none. */
     private double square() {
-        double square = -1;
+        double square = -1, blockSize = this.blockSize * (1 << farther);
         for (Step step : ui == Context.UI.Minimap ? MINIMAP : FULLSCREEN) if (blockSize <= step.pixelsPerBlock) square = step.square;
         return square;
     }
@@ -131,7 +137,7 @@ final class MarkerView {
             int x = entry.pos().getX(), z = entry.pos().getZ();
             if (x >= area.minX && x <= area.maxX && z >= area.minZ && z <= area.maxZ) near.add(entry);
         }
-        int max = ui == Context.UI.Minimap ? MAX_MINIMAP : MAX_FULLSCREEN;
+        int max = ui == Context.UI.Minimap ? MAX_MINIMAP : Math.min(MAX_FULLSCREEN << farther, MAX_FARTHER);
         Collection<StructureEntry> best = square < 0 ? near : best(near, square);
         for (square = Math.max(square, size); best.size() > max; square *= 2) best = best(best, square);
         Map<StructureKey, StructureEntry> chosen = new HashMap<>();

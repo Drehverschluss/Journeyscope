@@ -27,6 +27,15 @@ public final class RegionLevels {
         return (chunkZ & 31) << 5 | chunkX & 31;
     }
 
+    /** The way back from {@link #regionOf} and {@link #indexOf}. */
+    public static int chunkX(long region, int index) {
+        return (ChunkPos.getX(region) << 5) + (index & 31);
+    }
+
+    public static int chunkZ(long region, int index) {
+        return (ChunkPos.getZ(region) << 5) + (index >> 5);
+    }
+
     /** The level, or {@link MobLevel#UNKNOWN}. */
     public int get(int index) {
         int value = values[index] & 0xFFFF;

@@ -17,8 +17,6 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,11 +40,11 @@ public final class ClientStore {
         /** These structures are new or have changed. */
         void onStructures(Collection<StructureEntry> changed);
 
-        /** The levels of these regions have changed, see {@link RegionLevels#regionOf}. */
-        void onAreaLevels(LongSet regions);
+        /** Levels have changed somewhere in these areas. Each one lies within one region, see {@link RegionLevels#regionOf}. */
+        void onAreaLevels(Collection<ChunkArea> areas);
 
         /** The same in one layer below the surface. */
-        void onLayerLevels(int layer, LongSet regions);
+        void onLayerLevels(int layer, Collection<ChunkArea> areas);
     }
 
     private static final Map<StructureKey, StructureEntry> STRUCTURES = new LinkedHashMap<>();
@@ -121,24 +119,27 @@ public final class ClientStore {
 
     public static void accept(AreaLevelsPayload payload) {
         if (!payload.dimension().equals(dimension)) return;
-        LongSet changed = apply(payload.patches(), REGIONS);
+        Collection<ChunkArea> changed = apply(payload.patches(), REGIONS);
         if (!changed.isEmpty()) LISTENERS.forEach(listener -> listener.onAreaLevels(changed));
     }
 
     public static void accept(LayerLevelsPayload payload) {
         if (!payload.dimension().equals(dimension)) return;
-        LongSet changed = apply(payload.patches(), LAYERS.computeIfAbsent(payload.layer(), k -> new Long2ObjectOpenHashMap<>()));
+        Collection<ChunkArea> changed = apply(payload.patches(), LAYERS.computeIfAbsent(payload.layer(), k -> new Long2ObjectOpenHashMap<>()));
         if (!changed.isEmpty()) LISTENERS.forEach(listener -> listener.onLayerLevels(payload.layer(), changed));
     }
 
-    /** @return the regions that have changed */
-    private static LongSet apply(List<AreaLevelsPayload.Patch> patches, Long2ObjectMap<RegionLevels> regions) {
-        LongSet changed = new LongOpenHashSet();
+    /** @return for each patch the area around the chunks that have changed */
+    private static Collection<ChunkArea> apply(List<AreaLevelsPayload.Patch> patches, Long2ObjectMap<RegionLevels> regions) {
+        List<ChunkArea> changed = new ArrayList<>();
         for (AreaLevelsPayload.Patch patch : patches) {
             RegionLevels region = regions.computeIfAbsent(patch.region(), k -> new RegionLevels());
+            ChunkArea area = null;
             for (int i = 0; i < patch.indices().length; i++) {
-                if (region.set(patch.indices()[i], patch.levels()[i])) changed.add(patch.region());
+                int index = patch.indices()[i];
+                if (region.set(index, patch.levels()[i])) area = ChunkArea.with(area, RegionLevels.chunkX(patch.region(), index), RegionLevels.chunkZ(patch.region(), index));
             }
+            if (area != null) changed.add(area);
         }
         return changed;
     }

@@ -1,6 +1,7 @@
 package com.drehverschluss.journeyscope.client.journeymap;
 
 import com.drehverschluss.journeyscope.Constants;
+import com.drehverschluss.journeyscope.client.ChunkArea;
 import com.drehverschluss.journeyscope.client.ClientStore;
 import com.drehverschluss.journeyscope.client.MapState;
 import com.drehverschluss.journeyscope.client.StructureKind;
@@ -9,7 +10,6 @@ import com.drehverschluss.journeyscope.client.StructureNames;
 import com.drehverschluss.journeyscope.client.StructureText;
 import com.drehverschluss.journeyscope.data.StructureEntry;
 import com.drehverschluss.journeyscope.data.StructureKey;
-import it.unimi.dsi.fastutil.longs.LongSet;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -95,10 +95,10 @@ final class MarkerLayer implements ClientStore.Listener {
     }
 
     @Override
-    public void onAreaLevels(LongSet regions) {}
+    public void onAreaLevels(Collection<ChunkArea> areas) {}
 
     @Override
-    public void onLayerLevels(int layer, LongSet regions) {}
+    public void onLayerLevels(int layer, Collection<ChunkArea> areas) {}
 
     // ---- showing
 
@@ -132,8 +132,8 @@ final class MarkerLayer implements ClientStore.Listener {
         boolean all = changed;
         changed = false;
         if (all) collect();
-        boolean updated = fullscreen.update(visible, options.markerSize(), map, all, Marker::new);
-        updated |= minimap.update(options.minimapMarkers() ? visible : List.of(), options.markerSize(), map, all, Marker::new);
+        boolean updated = fullscreen.update(visible, options.markerSize(), options.farMarkers(), map, all, Marker::new);
+        updated |= minimap.update(options.minimapMarkers() ? visible : List.of(), options.markerSize(), 0, map, all, Marker::new);
         if (updated) freeImages();
     }
 

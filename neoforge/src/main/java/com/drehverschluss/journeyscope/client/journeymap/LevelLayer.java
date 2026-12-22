@@ -1,23 +1,28 @@
 package com.drehverschluss.journeyscope.client.journeymap;
 
 import com.drehverschluss.journeyscope.Constants;
+import com.drehverschluss.journeyscope.client.ChunkArea;
 import com.drehverschluss.journeyscope.client.ClientStore;
 import com.drehverschluss.journeyscope.client.LevelColors;
 import com.drehverschluss.journeyscope.client.LevelField;
 import com.drehverschluss.journeyscope.client.LevelPainter;
 import com.drehverschluss.journeyscope.client.LevelScale;
 import com.drehverschluss.journeyscope.client.LevelScales;
+import com.drehverschluss.journeyscope.client.LevelStyle;
 import com.drehverschluss.journeyscope.client.MapState;
 import com.drehverschluss.journeyscope.data.MobLevel;
+import com.drehverschluss.journeyscope.data.RegionLevels;
 import com.drehverschluss.journeyscope.data.StructureEntry;
 import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import journeymap.api.v2.client.IClientAPI;
@@ -41,17 +46,20 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The mob levels of the area as colored squares below the markers, at the surface or in the layer a map of the caves shows. JourneyMap
+ * The mob levels of the area as colors below the markers, at the surface or in the layer a map of the caves shows. JourneyMap
  * draws them as polygons with a picture. It needs time for every polygon, whatever its size, so one picture holds many regions; and it
  * only gets the ones in and around the visible part.
  */
 final class LevelLayer implements ClientStore.Listener {
-    /** Regions along the edge of a picture. */
-    private static final int REGIONS = 8;
-    private static final int REGION_BLOCKS = 512, TILE_BLOCKS = REGIONS * REGION_BLOCKS;
-    /** Pixels along the edge of a chunk: enough for thin lines, or one if the chunk is smaller than {@link #SMALL_CHUNK} window pixels. */
-    private static final int FINE = 4, COARSE = 1;
-    private static final double SMALL_CHUNK = 12;
+    /** Pixels along the edge of a picture. The more pixels a chunk gets, the less of the world is in one picture. */
+    private static final int PICTURE = 512;
+    private static final int REGION = 32;
+    /**
+     * A chunk gets 1, 2, 4 ... pixels, so that one of them is about this large in the window: a line is one pixel wide, blended colors
+     * look the same with larger ones. With lines there is an upper limit, else they would get thinner and thinner.
+     */
+    private static final int LINE_PIXEL = 2, COLOR_PIXEL = 4;
+    private static final int MOST_WITH_LINES = 8, MOST = 16;
     /** Below the markers. */
     private static final int ORDER = 1;
     /** Ticks between two updates of the pictures. */
@@ -62,36 +70,45 @@ final class LevelLayer implements ClientStore.Listener {
     /** A map of the caves without a known layer. */
     private static final int NO_LAYER = Integer.MAX_VALUE;
 
-    /** A square of the world with {@link #REGIONS} regions along its edge, at one level of detail. */
-    private record Tile(int layer, int x, int z, int detail) {}
+    /**
+     * A square of the world that fills one picture.
+     *
+     * @param detail pixels along the edge of a chunk
+     */
+    private record Tile(int layer, int x, int z, int detail) {
+        private static int chunks(int detail) {
+            return PICTURE / detail;
+        }
+
+        private int blocks() {
+            return chunks(detail) * 16;
+        }
+
+        private ChunkArea area() {
+            int chunks = chunks(detail);
+            return new ChunkArea(x * chunks, z * chunks, (x + 1) * chunks - 1, (z + 1) * chunks - 1);
+        }
+    }
 
     /** The levels of the surface or of one layer, and what the pictures have to know about them. */
     private static final class Source {
         private final LevelField field;
-        /** Squares with known chunks, as chunk positions of tile coordinates. */
-        private final LongSet known = new LongOpenHashSet();
-        /** Regions to paint again. */
-        private final LongSet outdated = new LongOpenHashSet();
+        /** Regions with known chunks. */
+        private final LongSet known;
+        /** Changed since the pictures were painted. */
+        private final List<ChunkArea> outdated = new ArrayList<>();
 
         private Source(LevelField field) {
             this.field = field;
-            for (long region : field.regions()) known.add(tileOf(ChunkPos.getX(region), ChunkPos.getZ(region)));
+            known = new LongOpenHashSet(field.regions());
         }
 
-        /** @return true if there are new squares */
-        private boolean changed(LongSet regions) {
+        /** @return true if there are new regions */
+        private boolean changed(Collection<ChunkArea> areas) {
+            outdated.addAll(areas);
             boolean grown = false;
-            for (long region : regions) {
-                int x = ChunkPos.getX(region), z = ChunkPos.getZ(region);
-                grown |= known.add(tileOf(x, z));
-                // the lines at the right and lower edge of a region depend on the next one
-                for (int i = 0; i < 4; i++) outdated.add(ChunkPos.asLong(x - (i & 1), z - (i >> 1)));
-            }
+            for (ChunkArea area : areas) grown |= known.add(RegionLevels.regionOf(area.minX(), area.minZ()));
             return grown;
-        }
-
-        private static long tileOf(int regionX, int regionZ) {
-            return ChunkPos.asLong(Math.floorDiv(regionX, REGIONS), Math.floorDiv(regionZ, REGIONS));
         }
     }
 
@@ -190,13 +207,13 @@ final class LevelLayer implements ClientStore.Listener {
     public void onStructures(Collection<StructureEntry> structures) {}
 
     @Override
-    public void onAreaLevels(LongSet regions) {
-        if (source(SURFACE).changed(regions)) fullscreen.changed = minimap.changed = true;
+    public void onAreaLevels(Collection<ChunkArea> areas) {
+        if (source(SURFACE).changed(areas)) fullscreen.changed = minimap.changed = true;
     }
 
     @Override
-    public void onLayerLevels(int layer, LongSet regions) {
-        if (source(layer).changed(regions)) fullscreen.changed = minimap.changed = true;
+    public void onLayerLevels(int layer, Collection<ChunkArea> areas) {
+        if (source(layer).changed(areas)) fullscreen.changed = minimap.changed = true;
     }
 
     private Source source(int layer) {
@@ -227,7 +244,7 @@ final class LevelLayer implements ClientStore.Listener {
     /** The maps move and zoom, and settings and resource packs can change at any time. */
     void tick() {
         MapOptions.Values now = MapOptions.read();
-        boolean repaint = now.levelOpacity() != options.levelOpacity() || generation != LevelScales.generation();
+        boolean repaint = now.levelStyle() != options.levelStyle() || now.levelOpacity() != options.levelOpacity() || generation != LevelScales.generation();
         options = now;
         if (repaint) {
             generation = LevelScales.generation();
@@ -252,6 +269,15 @@ final class LevelLayer implements ClientStore.Listener {
             Minecraft.getInstance().getTextureManager().release(entry.getValue().id);
             return true;
         });
+    }
+
+    /** @param chunk size of a chunk in window pixels */
+    private int detail(double chunk) {
+        LevelStyle style = options.levelStyle();
+        double pixels = chunk / (style.lines ? LINE_PIXEL : COLOR_PIXEL);
+        int detail = 1;
+        while (detail < (style.lines ? MOST_WITH_LINES : MOST) && detail * 2 <= pixels) detail *= 2;
+        return detail;
     }
 
     /** The squares on one map. */
@@ -291,7 +317,7 @@ final class LevelLayer implements ClientStore.Listener {
             blockSize = state.blockSize;
             layer = nowLayer;
             area = visible.inflate(visible.getXsize() / 4, 0, visible.getZsize() / 4);
-            Set<Tile> wanted = choose(blockSize * 16 < SMALL_CHUNK ? COARSE : FINE);
+            Set<Tile> wanted = choose(detail(blockSize * 16));
             shown.entrySet().removeIf(entry -> {
                 if (wanted.contains(entry.getKey())) return false;
                 api.remove(entry.getValue());
@@ -305,9 +331,11 @@ final class LevelLayer implements ClientStore.Listener {
             Set<Tile> tiles = new HashSet<>();
             Source source = sources.get(layer);
             if (source == null) return tiles;
-            for (long tile : source.known) {
-                double x = (double) ChunkPos.getX(tile) * TILE_BLOCKS, z = (double) ChunkPos.getZ(tile) * TILE_BLOCKS;
-                if (x < area.maxX && x + TILE_BLOCKS > area.minX && z < area.maxZ && z + TILE_BLOCKS > area.minZ) tiles.add(new Tile(layer, ChunkPos.getX(tile), ChunkPos.getZ(tile), detail));
+            int regions = Tile.chunks(detail) / REGION, blocks = REGION * 16;
+            for (long region : source.known) {
+                int x = ChunkPos.getX(region), z = ChunkPos.getZ(region);
+                if (x * (double) blocks > area.maxX || (x + 1.0) * blocks < area.minX || z * (double) blocks > area.maxZ || (z + 1.0) * blocks < area.minZ) continue;
+                tiles.add(new Tile(layer, Math.floorDiv(x, regions), Math.floorDiv(z, regions), detail));
             }
             return tiles;
         }
@@ -318,8 +346,9 @@ final class LevelLayer implements ClientStore.Listener {
             // the picture brings its own opacity; it lies on the grid of the world, so it needs no offset
             ShapeProperties look = new ShapeProperties().setStrokeWidth(0).setStrokeOpacity(0).setFillColor(0xFFFFFF).setFillOpacity(1)
                 .setImageLocation(picture.id).setTextureScaleX(blocksPerPixel).setTextureScaleY(blocksPerPixel);
-            BlockPos corner = new BlockPos(tile.x * TILE_BLOCKS, 0, tile.z * TILE_BLOCKS);
-            PolygonOverlay overlay = new PolygonOverlay(Constants.MOD_ID, ClientStore.dimension(), look, PolygonHelper.createBlockRect(corner, corner.offset(TILE_BLOCKS, 0, TILE_BLOCKS)));
+            int blocks = tile.blocks();
+            BlockPos corner = new BlockPos(tile.x * blocks, 0, tile.z * blocks);
+            PolygonOverlay overlay = new PolygonOverlay(Constants.MOD_ID, ClientStore.dimension(), look, PolygonHelper.createBlockRect(corner, corner.offset(blocks, 0, blocks)));
             overlay.setActiveUIs(ui);
             overlay.setDisplayOrder(ORDER);
             shown.put(tile, overlay);
@@ -336,13 +365,11 @@ final class LevelLayer implements ClientStore.Listener {
         private final DynamicTexture texture;
 
         private Picture(Tile tile) {
-            int size = REGIONS * LevelPainter.CHUNKS * tile.detail;
-            NativeImage image = new NativeImage(size, size, true);
+            NativeImage image = new NativeImage(PICTURE, PICTURE, true);
             Source source = source(tile.layer);
-            LongSet regions = source.field.regions();
-            for (int i = 0; i < REGIONS * REGIONS; i++) {
-                int x = i % REGIONS, z = i / REGIONS;
-                if (regions.contains(ChunkPos.asLong(tile.x * REGIONS + x, tile.z * REGIONS + z))) paint(image, source, tile, x, z);
+            ChunkArea all = tile.area();
+            for (int x = all.minX(); x <= all.maxX(); x += REGION) for (int z = all.minZ(); z <= all.maxZ(); z += REGION) {
+                if (source.known.contains(RegionLevels.regionOf(x, z))) paint(image, source, tile, new ChunkArea(x, z, x + REGION - 1, z + REGION - 1));
             }
             texture = new DynamicTexture(image);
             // a new id each time, JourneyMap could remember the old picture
@@ -350,23 +377,25 @@ final class LevelLayer implements ClientStore.Listener {
             Minecraft.getInstance().getTextureManager().register(id, texture);
         }
 
-        private void paint(NativeImage image, Source source, Tile tile, int x, int z) {
-            int size = LevelPainter.CHUNKS * tile.detail;
-            LevelPainter.paint(image, x * size, z * size, source.field, colors, tile.detail, tile.x * REGIONS + x, tile.z * REGIONS + z);
+        private void paint(NativeImage image, Source source, Tile tile, ChunkArea area) {
+            ChunkArea all = tile.area();
+            LevelPainter.paint(image, (area.minX() - all.minX()) * tile.detail, (area.minZ() - all.minZ()) * tile.detail, source.field, colors, options.levelStyle(), tile.detail, area);
         }
 
-        /** Paints and uploads only the regions that have changed. */
+        /** Paints and uploads only what has changed, with everything around that it blends into. */
         private void update(Tile tile) {
             NativeImage image = texture.getPixels();
             if (image == null) return;
-            int size = LevelPainter.CHUNKS * tile.detail;
             Source source = source(tile.layer);
-            for (long region : source.outdated) {
-                int x = ChunkPos.getX(region) - tile.x * REGIONS, z = ChunkPos.getZ(region) - tile.z * REGIONS;
-                if (x < 0 || z < 0 || x >= REGIONS || z >= REGIONS || !source.field.regions().contains(region)) continue;
-                paint(image, source, tile, x, z);
+            ChunkArea all = tile.area();
+            int reach = LevelPainter.reach(options.levelStyle(), tile.detail);
+            for (ChunkArea changed : source.outdated) {
+                ChunkArea area = changed.grow(reach).intersection(all);
+                if (area == null) continue;
+                paint(image, source, tile, area);
                 texture.bind();
-                image.upload(0, x * size, z * size, x * size, z * size, size, size, false, false);
+                int x = (area.minX() - all.minX()) * tile.detail, z = (area.minZ() - all.minZ()) * tile.detail;
+                image.upload(0, x, z, x, z, area.width() * tile.detail, area.depth() * tile.detail, false, false);
             }
         }
     }
